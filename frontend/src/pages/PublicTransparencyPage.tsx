@@ -34,6 +34,17 @@ interface StatementItem {
   category: { id: string; name: string };
 }
 
+interface PublicGoal {
+  id: string;
+  descricao: string;
+  valorAlvo: string;
+  prazo: string;
+  valorArrecadado: string;
+  percentual: number;
+  situacao: 'EM_ANDAMENTO' | 'PRAZO_ENCERRADO' | 'CONCLUIDA';
+  situacaoDescricao: string;
+}
+
 interface PublicTransparencyResponse {
   organization: { name: string; description: string };
   month: string;
@@ -41,7 +52,13 @@ interface PublicTransparencyResponse {
   accumulatedBalance: string;
   byCategory: CategoryAggregate[];
   statement: StatementItem[];
+  metas: PublicGoal[];
   privacy: { personalFieldsHidden: boolean };
+}
+
+// A barra só vai de 0 a 100, mesmo que a meta tenha sido superada (o texto mostra o real).
+function percentualSeguro(percentual: number): number {
+  return Math.min(Math.max(percentual, 0), 100);
 }
 
 export function PublicTransparencyPage() {
@@ -170,6 +187,39 @@ export function PublicTransparencyPage() {
             <span className="numeros__apoio">até o fim de {formatarCompetencia(dados.month)}</span>
           </div>
         </section>
+
+        {/* As metas não dependem da competência escolhida: mostram o andamento atual. */}
+        {dados.metas.length > 0 && (
+          <>
+            <h2>Metas de arrecadação</h2>
+            <section className="metas-lista" aria-label="Metas de arrecadação">
+              {dados.metas.map((meta) => (
+                <article className="meta-card" key={meta.id}>
+                  <div className="meta-card__cabecalho">
+                    <div>
+                      <h3>{meta.descricao}</h3>
+                      <p>Prazo: {formatarData(meta.prazo)}</p>
+                    </div>
+                    <span className="etiqueta">{meta.situacaoDescricao}</span>
+                  </div>
+
+                  <progress
+                    max="100"
+                    value={percentualSeguro(meta.percentual)}
+                    aria-label={`Progresso de ${meta.descricao}`}
+                  />
+
+                  <div className="meta-card__resumo">
+                    <span>
+                      {formatarMoeda(meta.valorArrecadado)} de {formatarMoeda(meta.valorAlvo)}
+                    </span>
+                    <strong>{meta.percentual.toLocaleString('pt-BR')}%</strong>
+                  </div>
+                </article>
+              ))}
+            </section>
+          </>
+        )}
 
         {dados.byCategory.length === 0 ? (
           <EstadoVazio

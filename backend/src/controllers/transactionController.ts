@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { Prisma } from '../generated/prisma/client.js';
 import { getContexto } from '../middlewares/load-context.js';
 import * as transactionRepository from '../repositories/transactionRepository.js';
+import * as goalService from '../services/goalService.js';
 
 const TRANSACTION_TYPES = ['ENTRADA', 'SAIDA'] as const;
 type TransactionType = (typeof TRANSACTION_TYPES)[number];
@@ -484,10 +485,11 @@ export async function publicTransparency(req: Request, res: Response) {
     const range = getMonthRange(typeof req.query.mes === 'string' ? req.query.mes : undefined);
     if (!range) return res.status(400).json({ erro: 'mes deve estar no formato YYYY-MM.' });
 
-    const [groups, balanceGroups, statement] = await Promise.all([
+    const [groups, balanceGroups, statement, goals] = await Promise.all([
       transactionRepository.getPublicMonthlyAggregates(organization.id, range.start, range.end),
       transactionRepository.getPublicBalanceUntil(organization.id, range.end),
       transactionRepository.getPublicMonthStatement(organization.id, range.start, range.end),
+      goalService.listGoals(organization.id),
     ]);
 
     const categoryIds = [...new Set(groups.map((group) => group.categoryId.toString()))].map(
@@ -541,6 +543,7 @@ export async function publicTransparency(req: Request, res: Response) {
         description: item.description,
         category: { id: item.category.id.toString(), name: item.category.name },
       })),
+      metas: goals.dados,
       privacy: {
         personalFieldsHidden: true,
       },

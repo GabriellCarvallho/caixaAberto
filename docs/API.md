@@ -1054,4 +1054,9 @@ totais do mês (`totals`) e dos agregados por categoria (`byCategory`), devolve:
   `amount`, `description` e `category` (`id`, `name`). Responsável, origem e destinatário ficam de
   fora, porque podem identificar pessoas.
 
-Lançamentos estornados não entram em nenhum desses campos.
+- `metas`: metas de arrecadação da organização, com `id`, `descricao`, `valorAlvo`, `prazo`,
+  `valorArrecadado`, `percentual` e `situacao` (`EM_ANDAMENTO`, `PRAZO_ENCERRADO` ou `CONCLUIDA`)
+  com seu `situacaoDescricao`, no mesmo formato de `GET /metas`. Não dependem do `mes` consultado e
+  só trazem dados da organização dona do link. Sem metas, a lista vem vazia.
+
+Lançamentos estornados não entram em nenhum desses campos, nem no valor arrecadado das metas.

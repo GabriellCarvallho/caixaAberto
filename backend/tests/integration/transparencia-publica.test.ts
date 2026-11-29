@@ -2,8 +2,11 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../../src/app.js';
+import { prisma } from '../../src/database/client.js';
+import { Prisma } from '../../src/generated/prisma/client.js';
 import {
   createCategory,
+  createGoal,
   createMembership,
   createOrganization,
   createTransaction,
@@ -350,5 +353,112 @@ describe('transparência pública (US32)', () => {
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ erro: 'mes deve estar no formato YYYY-MM.' });
+  });
+});
+
+describe('painel público de metas (US27)', () => {
+  // Prazos distantes de hoje, para a situação não depender de quando o teste roda.
+  const PRAZO_FUTURO = new Date('2999-12-31T00:00:00.000Z');
+  const CRIADA_EM = new Date('2019-12-01T12:00:00.000Z');
+
+  it('Cenário 1 - página pública exibe metas com valor arrecadado, percentual e situação', async () => {
+    const { organization, base, entrada } = await criarOrganizacaoPublica();
+    const meta = await createGoal({
+      organizationId: organization.id,
+      description: 'Reforma da sede',
+      targetAmount: new Prisma.Decimal('1000.00'),
+      deadline: PRAZO_FUTURO,
+      createdAt: CRIADA_EM,
+    });
+    await createTransaction({
+      ...base,
+      categoryId: entrada.id,
+      type: 'ENTRADA',
+      amount: '300.00',
+      date: new Date('2026-09-03T00:00:00.000Z'),
+    });
+
+    const response = await request(createApp())
+      .get('/transparency/token-publico-us32')
+      .query({ mes: '2026-09' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.metas).toEqual([
+      {
+        id: meta.id.toString(),
+        descricao: 'Reforma da sede',
+        valorAlvo: '1000.00',
+        prazo: '2999-12-31',
+        valorArrecadado: '300.00',
+        percentual: 30,
+        situacao: 'EM_ANDAMENTO',
+        situacaoDescricao: 'Em andamento',
+      },
+    ]);
+  });
+
+  it('Cenário 2 - organização sem metas devolve lista vazia', async () => {
+    await criarOrganizacaoPublica();
+
+    const response = await request(createApp()).get('/transparency/token-publico-us32');
+
+    expect(response.status).toBe(200);
+    expect(response.body.metas).toEqual([]);
+  });
+
+  it('Cenário 3 - lançamento estornado não conta no valor arrecadado da meta', async () => {
+    const { organization, base, entrada } = await criarOrganizacaoPublica();
+    await createGoal({
+      organizationId: organization.id,
+      targetAmount: new Prisma.Decimal('1000.00'),
+      deadline: PRAZO_FUTURO,
+      createdAt: CRIADA_EM,
+    });
+    await createTransaction({
+      ...base,
+      categoryId: entrada.id,
+      type: 'ENTRADA',
+      amount: '200.00',
+      date: new Date('2026-09-03T00:00:00.000Z'),
+    });
+    await createTransaction({
+      ...base,
+      categoryId: entrada.id,
+      type: 'ENTRADA',
+      amount: '500.00',
+      date: new Date('2026-09-04T00:00:00.000Z'),
+      status: 'ESTORNADO',
+    });
+
+    const response = await request(createApp()).get('/transparency/token-publico-us32');
+
+    expect(response.body.metas[0].valorArrecadado).toBe('200.00');
+    expect(response.body.metas[0].percentual).toBe(20);
+  });
+
+  it('Cenário 4 - mostra apenas as metas da organização dona do link', async () => {
+    const { organization } = await criarOrganizacaoPublica();
+    const outra = await createOrganization({ name: 'Outra organização' });
+    await createGoal({ organizationId: organization.id, description: 'Meta da comissão' });
+    await createGoal({ organizationId: outra.id, description: 'Meta de outra organização' });
+
+    const response = await request(createApp()).get('/transparency/token-publico-us32');
+
+    const descricoes = response.body.metas.map((meta: { descricao: string }) => meta.descricao);
+    expect(descricoes).toEqual(['Meta da comissão']);
+  });
+
+  it('Cenário 5 - link desativado não expõe as metas', async () => {
+    const { organization } = await criarOrganizacaoPublica();
+    await createGoal({ organizationId: organization.id });
+    await prisma.organization.update({
+      where: { id: organization.id },
+      data: { transparencyActive: false },
+    });
+
+    const response = await request(createApp()).get('/transparency/token-publico-us32');
+
+    expect(response.status).toBe(404);
+    expect(response.body.metas).toBeUndefined();
   });
 });
