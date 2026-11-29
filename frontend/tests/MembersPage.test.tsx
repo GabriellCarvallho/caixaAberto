@@ -309,4 +309,119 @@ describe('MembersPage', () => {
     expect(screen.queryByRole('button', { name: 'Inativar' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Editar' })).toBeInTheDocument();
   });
+
+  // US11: desvincular membro da organização.
+  it('desvincula o membro após a confirmação e o remove da lista (US11)', async () => {
+    autenticar();
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': { body: MEMBROS },
+    });
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const usuario = userEvent.setup();
+
+    renderizar();
+
+    await screen.findByText('Maria');
+
+    const api = stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/membros/12': { body: { ...MEMBROS.dados[0], ativo: false } },
+    });
+
+    await usuario.click(screen.getByRole('button', { name: 'Desvincular' }));
+
+    expect(confirmar).toHaveBeenCalledOnce();
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Maria foi desvinculado da organização.',
+    );
+    expect(api.chamadasPara('/membros/12')[0]!.method).toBe('DELETE');
+    expect(screen.queryByText('maria@grupo.org')).not.toBeInTheDocument();
+  });
+
+  it('não desvincula quando a confirmação é cancelada (US11)', async () => {
+    autenticar();
+    const api = stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': { body: MEMBROS },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const usuario = userEvent.setup();
+
+    renderizar();
+
+    await usuario.click(await screen.findByRole('button', { name: 'Desvincular' }));
+
+    expect(api.chamadasPara('/membros/12')).toHaveLength(0);
+    expect(screen.getByText('maria@grupo.org')).toBeInTheDocument();
+  });
+
+  it('mantém o membro na lista e avisa quando a API recusa o desvínculo (US11)', async () => {
+    autenticar();
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': { body: MEMBROS },
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const usuario = userEvent.setup();
+
+    renderizar();
+
+    await screen.findByText('Maria');
+
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/membros/12': { status: 404, body: { erro: 'Membro ativo não encontrado na organização' } },
+    });
+
+    await usuario.click(screen.getByRole('button', { name: 'Desvincular' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Membro ativo não encontrado na organização',
+    );
+    expect(screen.getByText('maria@grupo.org')).toBeInTheDocument();
+  });
+
+  it('não oferece desvincular na própria linha (US11)', async () => {
+    autenticar();
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': {
+        body: {
+          dados: [
+            {
+              id: '15',
+              usuario: { id: '1', nome: 'Ana', email: 'ana@grupo.org', ativo: true },
+              papel: 'TESOUREIRO',
+              dataVinculo: '2026-01-01',
+              ativo: true,
+            },
+            ...MEMBROS.dados,
+          ],
+        },
+      },
+    });
+
+    renderizar();
+
+    const linhaDaAna = (await screen.findByText('Ana')).closest('tr')!;
+    const linhaDaMaria = screen.getByText('Maria').closest('tr')!;
+
+    expect(within(linhaDaAna).queryByRole('button', { name: 'Desvincular' })).toBeNull();
+    expect(within(linhaDaMaria).getByRole('button', { name: 'Desvincular' })).toBeInTheDocument();
+  });
+
+  it('esconde a ação de desvincular para CONSULTOR (US11)', async () => {
+    autenticar('CONSULTOR');
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': { body: MEMBROS },
+    });
+
+    renderizar();
+
+    await screen.findByText('Maria');
+
+    expect(screen.queryByRole('button', { name: 'Desvincular' })).not.toBeInTheDocument();
+  });
 });

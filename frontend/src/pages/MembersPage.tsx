@@ -58,6 +58,7 @@ export function MembersPage() {
 
   const [alterandoId, setAlterandoId] = useState<string | null>(null);
   const [inativandoId, setInativandoId] = useState<string | null>(null);
+  const [desvinculandoId, setDesvinculandoId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelado = false;
@@ -186,6 +187,32 @@ export function MembersPage() {
     }
   }
 
+  // US11: desvincular tira a pessoa desta organizacao e preserva a conta e os lancamentos dela.
+  // A API usa o id do vinculo (membro.id), nao o do usuario.
+  async function handleDesvincular(membro: Member) {
+    const confirmado = window.confirm(
+      `Desvincular ${membro.usuario.nome} da organização? A pessoa perde o acesso, e os lançamentos dela continuam no extrato.`,
+    );
+
+    if (!confirmado) return;
+
+    setDesvinculandoId(membro.id);
+    setErro(null);
+    setMensagem(null);
+
+    try {
+      await apiRequest(`/membros/${membro.id}`, { method: 'DELETE' });
+      setMembros((atual) => atual.filter((item) => item.id !== membro.id));
+      setMensagem(
+        `${membro.usuario.nome} foi desvinculado da organização. Os lançamentos dela continuam no extrato.`,
+      );
+    } catch (error) {
+      setErro(error instanceof ApiError ? error.message : 'Não foi possível desvincular o membro');
+    } finally {
+      setDesvinculandoId(null);
+    }
+  }
+
   return (
     <main data-largura="ampla">
       <div className="cabecalho-pagina">
@@ -310,6 +337,16 @@ export function MembersPage() {
                                 disabled={inativandoId === membro.usuario.id}
                               >
                                 {inativandoId === membro.usuario.id ? 'Inativando...' : 'Inativar'}
+                              </button>
+                            )}
+                            {!ehVoce && (
+                              <button
+                                type="button"
+                                data-variante="perigo"
+                                onClick={() => void handleDesvincular(membro)}
+                                disabled={desvinculandoId === membro.id}
+                              >
+                                {desvinculandoId === membro.id ? 'Desvinculando...' : 'Desvincular'}
                               </button>
                             )}
                           </div>
