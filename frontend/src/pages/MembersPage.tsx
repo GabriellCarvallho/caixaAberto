@@ -38,6 +38,23 @@ interface OrganizacoesDoUsuarioResponse {
   dados: OrganizacaoDoUsuario[];
 }
 
+// GET /users?busca= devolve os usuarios da organizacao (rota de compatibilidade, propriedades em
+// ingles). A tela usa so os ids para filtrar as linhas, que trazem o vinculo e o papel.
+interface UserSearchItem {
+  id: string;
+}
+
+// Resultado da ultima busca concluida. O termo diz a qual digitacao ele responde.
+interface ResultadoBusca {
+  termo: string;
+  ids: Set<string> | null;
+  erro: string | null;
+}
+
+const ESPERA_BUSCA_MS = 300;
+// Limite aceito pela API em `busca`; acima disso ela responde 400.
+const LIMITE_BUSCA = 150;
+
 const PAPEIS: Papel[] = ['CONSULTOR', 'TESOUREIRO'];
 
 export function MembersPage() {
@@ -58,6 +75,10 @@ export function MembersPage() {
 
   const [alterandoId, setAlterandoId] = useState<string | null>(null);
   const [inativandoId, setInativandoId] = useState<string | null>(null);
+
+  const [busca, setBusca] = useState('');
+  const [resultadoBusca, setResultadoBusca] = useState<ResultadoBusca | null>(null);
+  const termo = busca.trim();
 
   useEffect(() => {
     let cancelado = false;
@@ -107,6 +128,45 @@ export function MembersPage() {
     };
   }, []);
 
+  // US06: espera o usuario parar de digitar e consulta a API. Uma resposta atrasada de um termo
+  // antigo e descartada pelo `cancelado`.
+  useEffect(() => {
+    if (!termo) return;
+
+    let cancelado = false;
+
+    const espera = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const usuarios = await apiRequest<UserSearchItem[]>(
+            `/users?busca=${encodeURIComponent(termo)}`,
+          );
+          if (!cancelado) {
+            setResultadoBusca({
+              termo,
+              ids: new Set(usuarios.map((usuario) => usuario.id)),
+              erro: null,
+            });
+          }
+        } catch (error) {
+          if (!cancelado) {
+            setResultadoBusca({
+              termo,
+              ids: null,
+              erro:
+                error instanceof ApiError ? error.message : 'Não foi possível buscar os membros',
+            });
+          }
+        }
+      })();
+    }, ESPERA_BUSCA_MS);
+
+    return () => {
+      cancelado = true;
+      window.clearTimeout(espera);
+    };
+  }, [termo]);
+
   async function handleVincular(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -125,6 +185,8 @@ export function MembersPage() {
       setMembros((atual) => [...atual, novoMembro]);
       setMensagem(`${novoMembro.usuario.nome} foi vinculado à organização.`);
       setEmail('');
+      // Um membro novo some da tela se uma busca antiga continuar filtrando a lista.
+      limparBusca();
     } catch (error) {
       setErroVinculo(
         error instanceof ApiError ? error.message : 'Não foi possível vincular o usuário',
@@ -186,6 +248,24 @@ export function MembersPage() {
     }
   }
 
+  function handleBusca(valor: string) {
+    setBusca(valor);
+    if (!valor.trim()) setResultadoBusca(null);
+  }
+
+  function limparBusca() {
+    handleBusca('');
+  }
+
+  // A tabela mostra so as linhas dos usuarios encontrados. Enquanto a resposta nao chega, vale o
+  // resultado anterior, para a lista nao piscar a cada letra. Se a busca falha, mostra todos.
+  const idsEncontrados = termo !== '' ? (resultadoBusca?.ids ?? null) : null;
+  const membrosVisiveis = idsEncontrados
+    ? membros.filter((membro) => idsEncontrados.has(membro.usuario.id))
+    : membros;
+  const buscando = termo !== '' && resultadoBusca?.termo !== termo;
+  const erroBusca = resultadoBusca?.termo === termo ? resultadoBusca.erro : null;
+
   return (
     <main data-largura="ampla">
       <div className="cabecalho-pagina">
@@ -229,6 +309,37 @@ export function MembersPage() {
         </form>
       )}
 
+      {escrita && (
+        <fieldset className="filtros">
+          <legend>Buscar membro</legend>
+
+          <div className="filtros__campos">
+            <label>
+              Nome ou e-mail
+              <input
+                type="search"
+                value={busca}
+                onChange={(event) => handleBusca(event.target.value)}
+                placeholder="Ex.: maria"
+                maxLength={LIMITE_BUSCA}
+              />
+            </label>
+
+            <button
+              type="button"
+              data-variante="secundario"
+              onClick={limparBusca}
+              disabled={busca === ''}
+            >
+              Limpar
+            </button>
+          </div>
+
+          {buscando && <small>Buscando...</small>}
+          {erroBusca && <small role="alert">{erroBusca}</small>}
+        </fieldset>
+      )}
+
       {mensagem && <p role="status">{mensagem}</p>}
       {erro && <p role="alert">{erro}</p>}
 
@@ -236,6 +347,11 @@ export function MembersPage() {
         <EstadoVazio
           titulo="Nenhum membro vinculado"
           descricao="Ainda não há membros ativos nesta organização."
+        />
+      ) : !carregando && membrosVisiveis.length === 0 ? (
+        <EstadoVazio
+          titulo="Nenhum membro encontrado"
+          descricao="Nenhum membro combina com a busca. Tente outro trecho do nome ou do e-mail."
         />
       ) : (
         <TabelaRolavel titulo="Membros da organização" cartoes>
@@ -246,14 +362,15 @@ export function MembersPage() {
                 <th>E-mail</th>
                 <th>Papel</th>
                 <th>Vínculo desde</th>
+                <th>Situação</th>
                 {escrita && <th>Ações</th>}
               </tr>
             </thead>
             {carregando ? (
-              <TabelaEsqueleto colunas={escrita ? 5 : 4} />
+              <TabelaEsqueleto colunas={escrita ? 6 : 5} />
             ) : (
               <tbody>
-                {membros.map((membro) => {
+                {membrosVisiveis.map((membro) => {
                   // O proprio papel e dado por outro tesoureiro; a API recusa a troca.
                   const ehVoce = membro.id === meuVinculoId;
 
@@ -291,6 +408,11 @@ export function MembersPage() {
                       </td>
                       <td data-coluna="texto" data-campo="vinculo" data-rotulo="Vínculo desde">
                         {formatarData(membro.dataVinculo)}
+                      </td>
+                      <td data-coluna="texto" data-campo="situacao" data-rotulo="Situação">
+                        <span className="etiqueta">
+                          {membro.usuario.ativo ? 'Ativa' : 'Inativa'}
+                        </span>
                       </td>
                       {escrita && (
                         <td data-coluna="acao" data-campo="acoes" data-rotulo="Ações">
