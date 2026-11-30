@@ -1239,6 +1239,20 @@ td[data-coluna='acao'] {
     justify-content: flex-start;
   }
 
+  /* Membros para o tesoureiro: papel e ate tres acoes nao cabem ao lado do nome. As duas celulas
+     descem para linhas proprias, e as acoes quebram linha em vez de sair da tela. */
+  .tabela-rolavel[data-cartoes] tr:has(td[data-campo='papel']) td[data-campo='papel'],
+  .tabela-rolavel[data-cartoes] tr:has(td[data-campo='papel']) td[data-campo='acoes'] {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    align-self: start;
+  }
+
+  .tabela-rolavel[data-cartoes] tr:has(td[data-campo='papel']) td[data-campo='acoes'] .acoes {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
   .tabela-rolavel[data-cartoes] td[data-campo='acoes'] .acoes > span {
     flex-basis: 100%;
   }
