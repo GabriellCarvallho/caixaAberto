@@ -1156,7 +1156,8 @@ td[data-coluna='acao'] {
   .tabela-rolavel[data-cartoes] td[data-campo='categoria'],
   .tabela-rolavel[data-cartoes] td[data-campo='tipo'],
   .tabela-rolavel[data-cartoes] td[data-campo='email'],
-  .tabela-rolavel[data-cartoes] td[data-campo='vinculo'] {
+  .tabela-rolavel[data-cartoes] td[data-campo='vinculo'],
+  .tabela-rolavel[data-cartoes] td[data-campo='situacao'] {
     grid-column: 1;
     font-size: 0.8125rem;
     color: var(--color-ink-soft);
