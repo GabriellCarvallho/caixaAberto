@@ -1,27 +1,13 @@
-# Blueprint do Render: banco, API e frontend.
+# Blueprint do Render: API e frontend. O banco fica no Neon, fora do Render.
 #
 # CORS_ORIGIN e VITE_API_URL ficam com sync: false porque uma depende da URL da outra, e nenhuma das
 # duas existe antes do primeiro deploy. O Render pergunta os dois valores na criacao do blueprint;
 # se as URLs ainda nao forem conhecidas, basta deixar qualquer valor e corrigir depois no painel,
 # conforme o passo a passo do README.
-
-# O Postgres gratuito do Render vence 30 dias depois de criado. O caixa-aberto-db venceu em
-# 17/10/2026 e o caixa-aberto-db-2 em 16/11/2026; este, caixa-aberto-db-3, foi criado em 24/11/2026
-# e vence em 24/12/2026. Nome, banco e usuario precisam bater com o que existe no painel, senao uma
-# sincronizacao do blueprint tenta recriar o banco ou volta a DATABASE_URL da API para um banco
-# suspenso.
 #
-# ipAllowList vazio deixa o banco acessivel so pela rede interna do Render, que e por onde a API
-# conecta. Para rodar o seed da maquina local, liberar o IP no painel e remover a regra depois; uma
-# sincronizacao do blueprint tambem remove.
-databases:
-  - name: caixa-aberto-db-3
-    databaseName: caixa_aberto_db_3
-    user: caixa_aberto_db_3_user
-    plan: free
-    region: oregon
-    postgresMajorVersion: '18'
-    ipAllowList: []
+# O Postgres gratuito do Render vence 30 dias depois de criado, e o banco precisou ser recriado a
+# cada mes (caixa-aberto-db, -db-2 e -db-3). Desde 30/11/2026 o banco e o Postgres gratuito do Neon,
+# que nao vence, na mesma regiao da API (Oregon). O motivo esta em docs/DECISIONS.md.
 
 services:
   - type: web
@@ -34,10 +20,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Connection string direta do Neon (sem -pooler), com sslmode=require. O Prisma aplica as
+      # migracoes por ela na subida do container.
       - key: DATABASE_URL
-        fromDatabase:
-          name: caixa-aberto-db-3
-          property: connectionString
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       # Sem disco persistente no plano gratuito, os comprovantes vao para o proprio Postgres.

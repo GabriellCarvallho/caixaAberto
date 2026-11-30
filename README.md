@@ -139,11 +139,18 @@ com `docker compose up -d postgres-test` em um ambiente com Docker disponível.
 ## Publicação
 
 A aplicação é publicada no Render a partir do blueprint em [`render.yaml`](render.yaml), que cria
-três recursos: um Postgres gerenciado, a API em Docker e o frontend como site estático.
+dois recursos: a API em Docker e o frontend como site estático. O banco é um Postgres gratuito do
+[Neon](https://neon.com), fora do Render, porque o Postgres gratuito do Render vence em 30 dias. O
+motivo está em [`docs/DECISIONS.md`](docs/DECISIONS.md), em 2026-11-30.
+
+Antes do blueprint, crie o projeto no Neon na região **AWS US West 2 (Oregon)**, a mesma da API, e
+copie a connection string **direta**, com **Connection pooling** desligado (o endereço não pode ter
+`-pooler`).
 
 No painel do Render, escolha **New > Blueprint**, conecte este repositório e aponte para a branch
-`main`. O Render vai pedir dois valores que ainda não existem nesse momento, porque cada um depende
-da URL do outro serviço. Preencha qualquer coisa, conclua a criação e corrija em seguida:
+`main`. O Render vai pedir `DATABASE_URL`, que é a connection string do Neon, e dois valores que
+ainda não existem nesse momento, porque cada um depende da URL do outro serviço. Preencha qualquer
+coisa nesses dois, conclua a criação e corrija em seguida:
 
 1. Depois que os dois serviços aparecerem, anote as URLs atribuídas.
 2. Em `caixa-aberto-api`, ajuste `CORS_ORIGIN` para a URL do site estático.
@@ -172,15 +179,15 @@ As migrações são aplicadas na subida do container, pelo `backend/docker-entry
 manual. O primeiro deploy cria o schema em um banco vazio.
 
 O banco sobe sem nenhum usuário, e sem usuário não há como entrar. Rode o seed uma vez contra o banco
-publicado, usando a connection string externa que o Render mostra na página do Postgres:
+publicado, com a mesma connection string do Neon:
 
 ```bash
-DATABASE_URL="<connection string externa do Render>" npm run seed
+DATABASE_URL="<connection string do Neon>" npm run seed
 ```
 
-O blueprint cria o banco com `ipAllowList` vazio, acessível só pela rede interna do Render. Antes do
-seed, libere o seu IP em **Networking > PostgreSQL Inbound IP Rules**, na página do Postgres, e
-remova a regra depois.
+O seed cria os usuários de demonstração da tabela acima, com a senha publicada neste README. Num
+banco usado por organizações reais, troque essas senhas ou inative essas contas depois da
+apresentação.
 
 ### O que muda em produção
 
