@@ -280,3 +280,28 @@ pedido é descartado com a mesma resposta de sucesso. A segunda é um teto geral
 hora, guardado em memória. O teto é geral, e não por IP, porque a API não confia no cabeçalho do
 proxy do Render, e o IP visto seria o mesmo para todos. Reiniciar a API zera a contagem, o que é
 aceitável para esse volume.
+
+## 2026-11-30: Banco de produção no Neon
+
+O Postgres gratuito do Render vence 30 dias depois de criado. Depois disso fica inacessível, e 14
+dias mais tarde é apagado com os dados, sem backup. O banco foi recriado a cada mês
+(`caixa-aberto-db`, `-db-2` e `-db-3`), e a cada vez a API ficava fora do ar até alguém perceber.
+Automatizar a recriação exigiria copiar e restaurar os dados todo mês, e uma falha perderia tudo.
+
+A equipe decidiu manter a API e o site no Render e levar só o banco para o Postgres gratuito do
+Neon, que não vence: 1 GB de armazenamento, de sobra para o volume do projeto, e o processamento
+desliga depois de 5 minutos sem uso e volta em menos de um segundo. O projeto fica em Oregon
+(`aws-us-west-2`), a mesma região da API. Com o banco em São Paulo, cada consulta atravessaria o
+continente, e uma tela com várias consultas ficaria segundos mais lenta.
+
+A API usa a connection string direta, e não a do pooler do Neon. O Prisma aplica as migrações na
+subida do container e precisa de uma conexão de sessão, e uma única API com poucas conexões não
+precisa de pooler. O código não mudou: o Prisma com conexão TCP comum é o certo para um servidor
+Node de longa duração. Os drivers serverless do Neon servem a funções que abrem uma conexão por
+requisição, o que não é o caso.
+
+No `render.yaml`, `DATABASE_URL` deixou de vir do banco do Render (`fromDatabase`) e passou a ser
+preenchida no painel (`sync: false`). A troca do valor no painel tem de vir depois desse merge: com
+`fromDatabase` ainda no arquivo, a sincronização do blueprint voltaria a variável para o banco do
+Render. Os dados do `caixa-aberto-db-3` foram copiados com `pg_dump` e `pg_restore`, só dados e numa
+transação única, e conferidos tabela a tabela por contagem e hash do conteúdo.
