@@ -1037,6 +1037,20 @@ td[data-coluna='acao'] {
   margin-bottom: var(--space-1);
 }
 
+/* Na pagina publica o titulo do cartao e h3, abaixo do h2 da secao, com a mesma cara do h2. */
+.meta-card h3 {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 1.25rem;
+  margin: 0 0 var(--space-1);
+}
+
+.metas-publicas__apoio {
+  margin-top: 0;
+  font-size: 0.8125rem;
+  color: var(--color-ink-soft);
+}
+
 .meta-card p {
   margin: 0;
   font-size: 0.8125rem;

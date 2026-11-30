@@ -39,6 +39,18 @@ const TRANSPARENCIA = {
           category: { id: '2', name: 'Buffet' },
         },
       ],
+      metas: [
+        {
+          id: '7',
+          descricao: 'Reforma da sede',
+          valorAlvo: '1000.00',
+          prazo: '2026-12-31',
+          valorArrecadado: '300.00',
+          percentual: 30,
+          situacao: 'EM_ANDAMENTO',
+          situacaoDescricao: 'Em andamento',
+        },
+      ],
       privacy: { personalFieldsHidden: true },
     },
   },
@@ -87,6 +99,78 @@ describe('PublicTransparencyPage', () => {
     expect(within(linhas[1]!).getByLabelText(/Saída de R\$\s*2\.200,00/)).toBeInTheDocument();
   });
 
+  it('exibe as metas com valor arrecadado, percentual e situação', async () => {
+    stubApi(TRANSPARENCIA);
+
+    renderizar();
+
+    const metas = await screen.findByRole('region', { name: 'Metas de arrecadação' });
+
+    expect(within(metas).getByText('Reforma da sede')).toBeInTheDocument();
+    expect(metas).toHaveTextContent('Prazo: 31/12/2026');
+    expect(metas).toHaveTextContent(/R\$\s*300,00 de R\$\s*1\.000,00/);
+    expect(metas).toHaveTextContent('30%');
+    expect(within(metas).getByText('Em andamento')).toBeInTheDocument();
+    expect(within(metas).getByRole('progressbar', { name: /Reforma da sede/ })).toHaveValue(30);
+  });
+
+  it('não mostra a seção de metas quando a organização não tem metas', async () => {
+    stubApi({
+      '/transparency/': {
+        body: {
+          ...TRANSPARENCIA['/transparency/'].body,
+          metas: [],
+        },
+      },
+    });
+
+    renderizar();
+
+    await screen.findByText('Comissão de Formatura');
+
+    expect(screen.queryByRole('region', { name: 'Metas de arrecadação' })).not.toBeInTheDocument();
+  });
+
+  // Durante o deploy a API antiga ainda responde sem o campo `metas`.
+  it('continua de pé quando a resposta não traz o campo metas', async () => {
+    const semMetas: Record<string, unknown> = { ...TRANSPARENCIA['/transparency/'].body };
+    delete semMetas.metas;
+    stubApi({ '/transparency/': { body: semMetas } });
+
+    renderizar();
+
+    await screen.findByText('Comissão de Formatura');
+
+    expect(screen.getByText('Lançamentos do mês')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Metas de arrecadação' })).not.toBeInTheDocument();
+  });
+
+  it('limita a barra a 100% quando a meta foi superada', async () => {
+    stubApi({
+      '/transparency/': {
+        body: {
+          ...TRANSPARENCIA['/transparency/'].body,
+          metas: [
+            {
+              ...TRANSPARENCIA['/transparency/'].body.metas[0],
+              valorArrecadado: '1500.00',
+              percentual: 150,
+              situacao: 'CONCLUIDA',
+              situacaoDescricao: 'Concluída',
+            },
+          ],
+        },
+      },
+    });
+
+    renderizar();
+
+    const metas = await screen.findByRole('region', { name: 'Metas de arrecadação' });
+
+    expect(metas).toHaveTextContent('150%');
+    expect(within(metas).getByRole('progressbar')).toHaveValue(100);
+  });
+
   it('traduz o tipo da categoria em vez de expor o enum', async () => {
     stubApi(TRANSPARENCIA);
 
@@ -132,6 +216,7 @@ describe('PublicTransparencyPage', () => {
           accumulatedBalance: '0',
           byCategory: [],
           statement: [],
+          metas: [],
           privacy: { personalFieldsHidden: true },
         },
       },
