@@ -131,6 +131,20 @@ describe('PublicTransparencyPage', () => {
     expect(screen.queryByRole('region', { name: 'Metas de arrecadação' })).not.toBeInTheDocument();
   });
 
+  // Durante o deploy a API antiga ainda responde sem o campo `metas`.
+  it('continua de pé quando a resposta não traz o campo metas', async () => {
+    const semMetas: Record<string, unknown> = { ...TRANSPARENCIA['/transparency/'].body };
+    delete semMetas.metas;
+    stubApi({ '/transparency/': { body: semMetas } });
+
+    renderizar();
+
+    await screen.findByText('Comissão de Formatura');
+
+    expect(screen.getByText('Lançamentos do mês')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Metas de arrecadação' })).not.toBeInTheDocument();
+  });
+
   it('limita a barra a 100% quando a meta foi superada', async () => {
     stubApi({
       '/transparency/': {

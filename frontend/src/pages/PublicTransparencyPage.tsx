@@ -52,7 +52,7 @@ interface PublicTransparencyResponse {
   accumulatedBalance: string;
   byCategory: CategoryAggregate[];
   statement: StatementItem[];
-  metas: PublicGoal[];
+  metas?: PublicGoal[];
   privacy: { personalFieldsHidden: boolean };
 }
 
@@ -144,6 +144,8 @@ export function PublicTransparencyPage() {
     );
   }
 
+  const metas = dados.metas ?? [];
+
   return (
     <>
       <AppHeader />
@@ -187,39 +189,6 @@ export function PublicTransparencyPage() {
             <span className="numeros__apoio">até o fim de {formatarCompetencia(dados.month)}</span>
           </div>
         </section>
-
-        {/* As metas não dependem da competência escolhida: mostram o andamento atual. */}
-        {dados.metas.length > 0 && (
-          <>
-            <h2>Metas de arrecadação</h2>
-            <section className="metas-lista" aria-label="Metas de arrecadação">
-              {dados.metas.map((meta) => (
-                <article className="meta-card" key={meta.id}>
-                  <div className="meta-card__cabecalho">
-                    <div>
-                      <h3>{meta.descricao}</h3>
-                      <p>Prazo: {formatarData(meta.prazo)}</p>
-                    </div>
-                    <span className="etiqueta">{meta.situacaoDescricao}</span>
-                  </div>
-
-                  <progress
-                    max="100"
-                    value={percentualSeguro(meta.percentual)}
-                    aria-label={`Progresso de ${meta.descricao}`}
-                  />
-
-                  <div className="meta-card__resumo">
-                    <span>
-                      {formatarMoeda(meta.valorArrecadado)} de {formatarMoeda(meta.valorAlvo)}
-                    </span>
-                    <strong>{meta.percentual.toLocaleString('pt-BR')}%</strong>
-                  </div>
-                </article>
-              ))}
-            </section>
-          </>
-        )}
 
         {dados.byCategory.length === 0 ? (
           <EstadoVazio
@@ -298,6 +267,44 @@ export function PublicTransparencyPage() {
                 </tbody>
               </table>
             </TabelaRolavel>
+          </>
+        )}
+
+        {/* As metas nao dependem da competencia escolhida: mostram o andamento de hoje. Por isso
+            ficam depois dos numeros do mes, e nao no meio deles. A API anterior a US27 nao manda
+            o campo, dai o `?? []` durante a troca de versao. */}
+        {metas.length > 0 && (
+          <>
+            <h2>Metas de arrecadação</h2>
+            <p className="metas-publicas__apoio">
+              Andamento atual de cada meta, independente do mês selecionado.
+            </p>
+            <section className="metas-lista" aria-label="Metas de arrecadação">
+              {metas.map((meta) => (
+                <article className="meta-card" key={meta.id}>
+                  <div className="meta-card__cabecalho">
+                    <div>
+                      <h3>{meta.descricao}</h3>
+                      <p>Prazo: {formatarData(meta.prazo)}</p>
+                    </div>
+                    <span className="etiqueta">{meta.situacaoDescricao}</span>
+                  </div>
+
+                  <progress
+                    max="100"
+                    value={percentualSeguro(meta.percentual)}
+                    aria-label={`Progresso de ${meta.descricao}`}
+                  />
+
+                  <div className="meta-card__resumo">
+                    <span>
+                      {formatarMoeda(meta.valorArrecadado)} de {formatarMoeda(meta.valorAlvo)}
+                    </span>
+                    <strong>{meta.percentual.toLocaleString('pt-BR')}%</strong>
+                  </div>
+                </article>
+              ))}
+            </section>
           </>
         )}
 
