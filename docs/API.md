@@ -150,8 +150,10 @@ Sucesso `202`, sempre com a mesma mensagem, exista o e-mail ou não:
 
 E-mail desconhecido e conta inativa não geram link, mas recebem a mesma resposta, para a tela não
 revelar quais e-mails têm conta. O link tem o formato `{CORS_ORIGIN}/redefinir-senha?token=...`,
-vale por 60 minutos e por um uso. Um pedido novo invalida o link anterior. Por enquanto o link é
-registrado no log do servidor, sem envio de e-mail (ver `docs/DECISIONS.md`).
+vale por 60 minutos e por um uso. Um pedido novo invalida o link anterior. O link vai por e-mail,
+pela API do Brevo, quando `BREVO_API_KEY` e `EMAIL_REMETENTE` estão configuradas. Sem elas, ele é
+registrado no log do servidor. Falha no envio não muda a resposta: fica no log, e a pessoa pode
+pedir de novo (ver `docs/DECISIONS.md`).
 
 Erros:
 

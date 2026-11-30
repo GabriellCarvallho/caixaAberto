@@ -233,3 +233,30 @@ A diferença é que a meta não guarda nada da trilha de auditoria. Nenhuma tabe
 e o progresso é calculado na hora a partir das entradas da organização no período da meta. Apagar a
 linha não muda saldo, extrato, relatório nem o progresso das outras metas. Uma coluna de situação só
 para esconder a meta acrescentaria filtro em toda consulta sem proteger informação alguma.
+
+## 2026-11-30: Envio do link de redefinição de senha pelo Brevo
+
+Revê a decisão de 2026-10-15. Com o link só no log do Render, quem esquecia a senha dependia de
+alguém da equipe ler o log e repassar o link, o que não funciona fora da demonstração. A equipe
+decidiu enviar o link por e-mail, desde que sem custo.
+
+SMTP ficou de fora porque o plano gratuito do Render bloqueia a saída pelas portas 25, 465 e 587
+desde setembro de 2025, e liberar exigiria uma instância paga. A saída foi uma API de e-mail por
+HTTPS. Entre as gratuitas, o Brevo foi o escolhido: 300 e-mails por dia e remetente verificado
+pelo próprio endereço, sem domínio próprio, que o projeto não tem. O Resend, por exemplo, sem
+domínio verificado só envia para o dono da conta. O remetente é um Gmail criado para o projeto, e
+não o e-mail pessoal de alguém da equipe nem o institucional do IFPB, cujo domínio não autoriza
+envio por serviço de fora.
+
+A troca ficou dentro da interface `PasswordResetNotifier`, como a decisão anterior previa. O envio
+usa o `fetch` do Node, sem dependência nova, com limite de 10 segundos, porque o pedido espera o
+envio para responder. O serviço, as regras do token e os testes de integração não mudaram. Com
+`BREVO_API_KEY` e `EMAIL_REMETENTE` configuradas, o link vai por e-mail. Sem elas (desenvolvimento,
+testes e CI), continua no log. Só uma das duas é erro de configuração: o aviso vai para o log, e o
+link também. Falha do Brevo não muda a resposta da tela, que já é a mesma para e-mail cadastrado
+ou não. O erro fica no log, e a pessoa pode pedir de novo.
+
+O plano gratuito põe o selo "Sent with Brevo" no rodapé do e-mail, e e-mail enviado de um
+endereço Gmail por serviço de fora pode cair no spam de alguns provedores. Para um projeto
+acadêmico, os dois custos foram aceitos. Um domínio próprio verificado no Brevo resolveria o
+segundo.
