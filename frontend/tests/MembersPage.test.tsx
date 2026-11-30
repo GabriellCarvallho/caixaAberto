@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -24,6 +24,20 @@ const MEMBROS = {
       usuario: { id: '5', nome: 'Maria', email: 'maria@grupo.org', ativo: true },
       papel: 'CONSULTOR',
       dataVinculo: '2026-09-24',
+      ativo: true,
+    },
+  ],
+};
+
+// Maria com a conta ativa e Bruno com a conta inativa: a busca e a situação precisam dos dois.
+const DOIS_MEMBROS = {
+  dados: [
+    MEMBROS.dados[0],
+    {
+      id: '13',
+      usuario: { id: '6', nome: 'Bruno', email: 'bruno@grupo.org', ativo: false },
+      papel: 'CONSULTOR',
+      dataVinculo: '2026-10-01',
       ativo: true,
     },
   ],
@@ -310,6 +324,141 @@ describe('MembersPage', () => {
     expect(screen.getByRole('link', { name: 'Editar' })).toBeInTheDocument();
   });
 
+  // US06: listar e buscar usuários.
+  it('mostra a situação ativa ou inativa de cada membro (US06)', async () => {
+    autenticar();
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': { body: DOIS_MEMBROS },
+    });
+
+    renderizar();
+
+    const linhaDaMaria = (await screen.findByText('Maria')).closest('tr')!;
+    const linhaDoBruno = screen.getByText('Bruno').closest('tr')!;
+
+    expect(within(linhaDaMaria).getByText('Ativa')).toBeInTheDocument();
+    expect(within(linhaDoBruno).getByText('Inativa')).toBeInTheDocument();
+  });
+
+  it('busca por nome ou e-mail e mostra só quem combina (US06)', async () => {
+    autenticar();
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': { body: DOIS_MEMBROS },
+    });
+    const usuario = userEvent.setup();
+
+    renderizar();
+
+    await screen.findByText('Maria');
+
+    const api = stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/users?busca=': {
+        body: [{ id: '5', name: 'Maria', email: 'maria@grupo.org', active: true }],
+      },
+    });
+
+    await usuario.type(screen.getByLabelText('Nome ou e-mail'), 'maria');
+
+    await waitFor(() => expect(screen.queryByText('Bruno')).not.toBeInTheDocument());
+    expect(screen.getByText('Maria')).toBeInTheDocument();
+    expect(api.chamadasPara('/users?busca=')).toHaveLength(1);
+    expect(api.chamadasPara('/users?busca=')[0]!.url).toContain('busca=maria');
+  });
+
+  it('avisa quando nenhum membro combina com a busca (US06)', async () => {
+    autenticar();
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': { body: DOIS_MEMBROS },
+    });
+    const usuario = userEvent.setup();
+
+    renderizar();
+
+    await screen.findByText('Maria');
+
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/users?busca=': { body: [] },
+    });
+
+    await usuario.type(screen.getByLabelText('Nome ou e-mail'), 'zzz');
+
+    expect(await screen.findByText('Nenhum membro encontrado')).toBeInTheDocument();
+    expect(screen.queryByText('Maria')).not.toBeInTheDocument();
+    expect(screen.queryByText('Bruno')).not.toBeInTheDocument();
+  });
+
+  it('limpa a busca e volta à lista completa (US06)', async () => {
+    autenticar();
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': { body: DOIS_MEMBROS },
+    });
+    const usuario = userEvent.setup();
+
+    renderizar();
+
+    await screen.findByText('Maria');
+
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/users?busca=': {
+        body: [{ id: '5', name: 'Maria', email: 'maria@grupo.org', active: true }],
+      },
+    });
+
+    await usuario.type(screen.getByLabelText('Nome ou e-mail'), 'maria');
+    await waitFor(() => expect(screen.queryByText('Bruno')).not.toBeInTheDocument());
+
+    await usuario.click(screen.getByRole('button', { name: 'Limpar' }));
+
+    expect(screen.getByText('Bruno')).toBeInTheDocument();
+    expect(screen.getByText('Maria')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome ou e-mail')).toHaveValue('');
+  });
+
+  it('mantém a lista e avisa quando a busca falha (US06)', async () => {
+    autenticar();
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': { body: DOIS_MEMBROS },
+    });
+    const usuario = userEvent.setup();
+
+    renderizar();
+
+    await screen.findByText('Maria');
+
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/users?busca=': { status: 500, body: { erro: 'Erro ao buscar usuários' } },
+    });
+
+    await usuario.type(screen.getByLabelText('Nome ou e-mail'), 'ma');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erro ao buscar usuários');
+    expect(screen.getByText('Maria')).toBeInTheDocument();
+    expect(screen.getByText('Bruno')).toBeInTheDocument();
+  });
+
+  it('esconde a busca para CONSULTOR (US06)', async () => {
+    autenticar('CONSULTOR');
+    stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': { body: DOIS_MEMBROS },
+    });
+
+    renderizar();
+
+    await screen.findByText('Maria');
+
+    expect(screen.queryByLabelText('Nome ou e-mail')).not.toBeInTheDocument();
+  });
+
   // US11: desvincular membro da organização.
   it('desvincula o membro após a confirmação e o remove da lista (US11)', async () => {
     autenticar();
@@ -333,7 +482,7 @@ describe('MembersPage', () => {
 
     expect(confirmar).toHaveBeenCalledOnce();
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Maria foi desvinculado da organização.',
+      'Maria não faz mais parte da organização.',
     );
     expect(api.chamadasPara('/membros/12')[0]!.method).toBe('DELETE');
     expect(screen.queryByText('maria@grupo.org')).not.toBeInTheDocument();
