@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { OrganizationArea } from './components/OrganizationArea';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { RotaTesoureiro } from './components/RotaTesoureiro';
+import { AccessRequestPage } from './pages/AccessRequestPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { EditTransactionPage } from './pages/EditTransactionPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -26,6 +27,7 @@ export function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
+      <Route path="/solicitar-acesso" element={<AccessRequestPage />} />
       <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
       <Route path="/transparencia/:link" element={<PublicTransparencyPage />} />
 

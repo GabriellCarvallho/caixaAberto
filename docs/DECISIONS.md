@@ -260,3 +260,23 @@ O plano gratuito põe o selo "Sent with Brevo" no rodapé do e-mail, e e-mail en
 endereço Gmail por serviço de fora pode cair no spam de alguns provedores. Para um projeto
 acadêmico, os dois custos foram aceitos. Um domínio próprio verificado no Brevo resolveria o
 segundo.
+
+## 2026-11-30: Pedido de acesso pela tela de entrada
+
+A tela de entrada passou a apresentar o Caixa Aberto e a dizer que o uso é gratuito, mas não há
+cadastro público: só um tesoureiro já logado cadastra pessoas. Quem chega sem conta e quer usar
+com um grupo novo agora preenche um pedido em `/solicitar-acesso`, com nome, e-mail, organização e
+o motivo. A equipe recebe por e-mail e cria a conta de tesoureiro.
+
+O pedido sai pela API, e não por um link `mailto`, porque o `mailto` depende de um programa de
+e-mail configurado no computador de quem pede, o que muitas vezes não existe. O envio reaproveita
+o Brevo da redefinição de senha e chega à própria caixa do projeto, com responder-para apontando
+para quem pediu. Nada é gravado no banco: o e-mail basta para o volume de um projeto acadêmico, e
+evitou uma tabela e uma tela de gestão de pedidos.
+
+Por ser uma rota pública que gasta a cota de 300 envios diários do Brevo, ela tem duas proteções
+sem dependência nova. A primeira é um campo-armadilha, escondido na tela, que só robô preenche; o
+pedido é descartado com a mesma resposta de sucesso. A segunda é um teto geral de 20 pedidos por
+hora, guardado em memória. O teto é geral, e não por IP, porque a API não confia no cabeçalho do
+proxy do Render, e o IP visto seria o mesmo para todos. Reiniciar a API zera a contagem, o que é
+aceitável para esse volume.

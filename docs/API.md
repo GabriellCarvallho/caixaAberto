@@ -186,6 +186,41 @@ Erros:
   usado ou de conta inativa, este com a mensagem
   `Link de redefinição inválido ou expirado. Solicite um novo.`
 
+### `POST /solicitacoes-acesso`
+
+Não exige autenticação. Encaminha à equipe o pedido de quem quer usar o Caixa Aberto com um grupo
+novo, já que não há cadastro público. O pedido vai por e-mail, pela API do Brevo, para o próprio
+`EMAIL_REMETENTE`, com responder-para apontando para quem pediu. Sem o Brevo configurado, o pedido
+é registrado no log do servidor.
+
+Corpo:
+
+```json
+{
+  "nome": "Joana Lima",
+  "email": "joana@exemplo.com",
+  "organizacao": "Centro Acadêmico de TSI",
+  "mensagem": "Queremos mostrar aos alunos como o dinheiro das festas é usado."
+}
+```
+
+`nome` e `organizacao` têm de 2 a 150 caracteres, e `mensagem` de 20 a 2000. O campo opcional
+`site` é uma armadilha para robôs: a tela o esconde, e um pedido com ele preenchido recebe a
+resposta de sucesso, mas é descartado.
+
+Sucesso `202`:
+
+```json
+{ "mensagem": "Pedido enviado. Vamos responder no e-mail que você informou." }
+```
+
+Erros:
+
+- `400`: campo ausente, curto, longo ou não reconhecido, com o motivo em `campos`;
+- `429`: mais de 20 pedidos na última hora, somando todos os visitantes;
+- `503`: o Brevo recusou ou não respondeu. Diferente da redefinição de senha, a falha aparece, para
+  a pessoa saber que o pedido não chegou.
+
 ## Usuários
 
 ### `GET /usuarios`

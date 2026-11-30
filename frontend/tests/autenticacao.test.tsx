@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
 import { ProtectedRoute } from '../src/components/ProtectedRoute';
-import { EMAIL_CONTATO } from '../src/lib/contato';
 import { LoginPage } from '../src/pages/LoginPage';
 import { autenticar, stubApi } from './helpers/api';
 
@@ -142,13 +141,15 @@ describe('apresentação na tela de entrada', () => {
 
     expect(screen.getByRole('link', { name: 'Ainda não tem conta?' })).toHaveAttribute(
       'href',
-      '#acesso',
+      '/solicitar-acesso',
     );
     expect(screen.getByRole('heading', { name: 'Como conseguir acesso' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: EMAIL_CONTATO })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Solicitar acesso' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/^mailto:/),
+      '/solicitar-acesso',
     );
+    // Quem ja faz parte de uma organizacao continua orientado a falar com o tesoureiro.
+    expect(screen.getByText('Sua organização já usa o Caixa Aberto')).toBeInTheDocument();
   });
 });
 

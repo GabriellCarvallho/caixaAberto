@@ -3,7 +3,6 @@ import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { AppFooter, AppHeader } from '../components/AppHeader';
-import { EMAIL_CONTATO, LINK_PEDIDO_DE_ACESSO } from '../lib/contato';
 import { ApiError, apiRequest } from '../lib/httpClient';
 import { clearSession, setToken } from '../lib/session';
 import { useTituloPagina } from '../lib/useTituloPagina';
@@ -174,7 +173,7 @@ export function LoginPage() {
               <Link to="/esqueci-senha">Esqueci minha senha</Link>
             </li>
             <li>
-              <a href="#acesso">Ainda não tem conta?</a>
+              <Link to="/solicitar-acesso">Ainda não tem conta?</Link>
             </li>
           </ul>
         </section>
@@ -206,8 +205,13 @@ export function LoginPage() {
             </dd>
             <dt>Quer usar com um grupo novo</dt>
             <dd>
-              Escreva para <a href={LINK_PEDIDO_DE_ACESSO}>{EMAIL_CONTATO}</a> com o nome do grupo.
-              Criamos a sua conta de tesoureiro, e por ela você cadastra os outros membros.
+              Conte quem é o grupo e por que ele quer usar o Caixa Aberto. A equipe cria a conta de
+              tesoureiro e responde no e-mail que você informar.
+              <span className="apresentacao__pedido">
+                <Link className="acao" data-variante="secundario" to="/solicitar-acesso">
+                  Solicitar acesso
+                </Link>
+              </span>
             </dd>
           </dl>
         </section>
