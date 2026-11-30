@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
 import { ProtectedRoute } from '../src/components/ProtectedRoute';
+import { EMAIL_CONTATO } from '../src/lib/contato';
 import { LoginPage } from '../src/pages/LoginPage';
 import { autenticar, stubApi } from './helpers/api';
 
@@ -104,6 +105,50 @@ describe('LoginPage', () => {
 
     await waitFor(() => expect(localStorage.getItem('caixaAberto.token')).toBe('token-novo'));
     expect(localStorage.getItem('caixaAberto.organizationId')).toBeNull();
+  });
+});
+
+// A entrada tambem apresenta o produto para quem chega sem conta.
+describe('apresentação na tela de entrada', () => {
+  it('explica o que é o Caixa Aberto e que o uso é gratuito', () => {
+    stubApi({});
+    renderizarLogin();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: /O caixa do seu grupo/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Uso gratuito.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Página pública de transparência' }),
+    ).toBeInTheDocument();
+  });
+
+  it('mantém o formulário de entrada e o caminho para recuperar a senha', () => {
+    stubApi({});
+    renderizarLogin();
+
+    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/E-mail/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Esqueci minha senha' })).toHaveAttribute(
+      'href',
+      '/esqueci-senha',
+    );
+  });
+
+  // Sem cadastro publico, quem nao tem conta precisa saber como conseguir uma.
+  it('mostra a quem não tem conta como conseguir acesso', () => {
+    stubApi({});
+    renderizarLogin();
+
+    expect(screen.getByRole('link', { name: 'Ainda não tem conta?' })).toHaveAttribute(
+      'href',
+      '#acesso',
+    );
+    expect(screen.getByRole('heading', { name: 'Como conseguir acesso' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: EMAIL_CONTATO })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^mailto:/),
+    );
   });
 });
 
