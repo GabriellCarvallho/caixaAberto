@@ -213,11 +213,15 @@ describe('TransactionDetailPage', () => {
     renderizar();
 
     await usuario.click(await screen.findByRole('button', { name: 'Estornar lançamento' }));
-    expect(screen.getByText('Confirmar estorno?')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Estornar este lançamento?' })).toHaveTextContent(
+      'não pode ser desfeito',
+    );
 
     await usuario.click(screen.getByRole('button', { name: 'Cancelar' }));
 
-    expect(screen.queryByText('Confirmar estorno?')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('group', { name: 'Estornar este lançamento?' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Estornar lançamento' })).toBeInTheDocument();
     expect(api.chamadasPara('/estorno')).toHaveLength(0);
   });
@@ -238,7 +242,7 @@ describe('TransactionDetailPage', () => {
       },
     });
 
-    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await usuario.click(screen.getByRole('button', { name: 'Estornar' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('Lançamento estornado.');
     expect(screen.getAllByText('Estornado').length).toBeGreaterThan(0);
@@ -264,10 +268,10 @@ describe('TransactionDetailPage', () => {
       },
     });
 
-    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await usuario.click(screen.getByRole('button', { name: 'Estornar' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Lançamento já está estornado');
-    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Estornar' })).toBeInTheDocument();
   });
 
   describe('anexar comprovante depois do cadastro', () => {

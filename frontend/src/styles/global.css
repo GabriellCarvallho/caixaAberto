@@ -201,6 +201,33 @@ a:hover {
   align-items: center;
 }
 
+/* Confirmacao na propria tela (ConfirmacaoAcao): pergunta em destaque, consequencia e botoes. */
+.confirmacao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: var(--medida-texto);
+}
+
+.confirmacao__texto {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.confirmacao__texto strong {
+  color: var(--color-ink);
+}
+
+/* Diferenca entre desvincular e inativar a conta, antes da tabela de membros. */
+.membros__legenda {
+  font-size: 0.8125rem;
+}
+
+.membros__legenda strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
 /* ---------- Navegacao ---------- */
 
 .navegacao {
@@ -1243,7 +1270,7 @@ td[data-coluna='acao'] {
   }
 
   /* A confirmacao de exclusao e a edicao precisam da largura toda. */
-  .tabela-rolavel[data-cartoes] tr:has(input, span + button) td[data-campo] {
+  .tabela-rolavel[data-cartoes] tr:has(input, span + button, .confirmacao) td[data-campo] {
     grid-column: 1 / -1;
     grid-row: auto;
   }

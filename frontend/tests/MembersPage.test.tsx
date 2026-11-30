@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { MembersPage } from '../src/pages/MembersPage';
 import { autenticar, stubApi } from './helpers/api';
@@ -138,7 +138,7 @@ describe('MembersPage', () => {
     await usuario.click(screen.getByRole('button', { name: 'Vincular' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Bruno foi vinculado à organização.',
+      'Bruno agora faz parte da organização.',
     );
     expect(screen.getByText('bruno@grupo.org')).toBeInTheDocument();
   });
@@ -198,11 +198,37 @@ describe('MembersPage', () => {
 
     await usuario.selectOptions(screen.getByLabelText('Papel de Maria'), 'TESOUREIRO');
 
+    // A troca so vai para a API depois da confirmacao, que diz o que o novo papel permite.
+    expect(api.chamadasPara('/membros/12/papel')).toHaveLength(0);
+    expect(screen.getByRole('group', { name: 'Tornar Maria tesoureiro?' })).toHaveTextContent(
+      'administra membros',
+    );
+
+    await usuario.click(screen.getByRole('button', { name: 'Tornar tesoureiro' }));
+
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Papel de Maria alterado para Tesoureiro.',
     );
     expect(api.chamadasPara('/membros/12/papel')[0]!.method).toBe('PUT');
     expect(api.chamadasPara('/membros/12/papel')[0]!.body).toEqual({ papel: 'TESOUREIRO' });
+  });
+
+  it('desfaz a escolha do papel quando a confirmação é cancelada (US10)', async () => {
+    autenticar();
+    const api = stubApi({
+      '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
+      '/organizacoes/2/membros': { body: MEMBROS },
+    });
+    const usuario = userEvent.setup();
+
+    renderizar();
+
+    const papel = await screen.findByLabelText('Papel de Maria');
+    await usuario.selectOptions(papel, 'TESOUREIRO');
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(papel).toHaveValue('CONSULTOR');
+    expect(api.chamadasPara('/membros/12/papel')).toHaveLength(0);
   });
 
   it('mostra o próprio papel sem a troca, que é feita por outro tesoureiro', async () => {
@@ -255,6 +281,7 @@ describe('MembersPage', () => {
     });
 
     await usuario.selectOptions(screen.getByLabelText('Papel de Maria'), 'TESOUREIRO');
+    await usuario.click(screen.getByRole('button', { name: 'Tornar tesoureiro' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não é possível rebaixar o último tesoureiro ativo',
@@ -268,7 +295,6 @@ describe('MembersPage', () => {
       '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
       '/organizacoes/2/membros': { body: MEMBROS },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const usuario = userEvent.setup();
 
     renderizar();
@@ -280,13 +306,17 @@ describe('MembersPage', () => {
       '/users/5': { body: { id: '5', active: false } },
     });
 
-    await usuario.click(screen.getByRole('button', { name: 'Inativar' }));
+    await usuario.click(screen.getByRole('button', { name: 'Inativar conta' }));
+    expect(screen.getByRole('group', { name: 'Inativar a conta de Maria?' })).toHaveTextContent(
+      'deixa de entrar no Caixa Aberto',
+    );
+    await usuario.click(screen.getByRole('button', { name: 'Inativar conta' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Maria foi inativado.');
+    expect(await screen.findByRole('status')).toHaveTextContent('A conta de Maria foi inativada.');
     expect(api.chamadasPara('/users/5')[0]!.method).toBe('DELETE');
     expect(screen.getByText('Maria')).toBeInTheDocument();
     expect(screen.getByText('(conta inativa)')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Inativar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Inativar conta' })).not.toBeInTheDocument();
   });
 
   it('não inativa quando a confirmação é cancelada', async () => {
@@ -295,12 +325,12 @@ describe('MembersPage', () => {
       '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
       '/organizacoes/2/membros': { body: MEMBROS },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     const usuario = userEvent.setup();
 
     renderizar();
 
-    await usuario.click(await screen.findByRole('button', { name: 'Inativar' }));
+    await usuario.click(await screen.findByRole('button', { name: 'Inativar conta' }));
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }));
 
     expect(api.chamadasPara('/users/5')).toHaveLength(0);
     expect(screen.queryByText('(conta inativa)')).not.toBeInTheDocument();
@@ -320,7 +350,7 @@ describe('MembersPage', () => {
     renderizar();
 
     expect(await screen.findByText('(conta inativa)')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Inativar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Inativar conta' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Editar' })).toBeInTheDocument();
   });
 
@@ -466,7 +496,6 @@ describe('MembersPage', () => {
       '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
       '/organizacoes/2/membros': { body: MEMBROS },
     });
-    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
     const usuario = userEvent.setup();
 
     renderizar();
@@ -479,8 +508,11 @@ describe('MembersPage', () => {
     });
 
     await usuario.click(screen.getByRole('button', { name: 'Desvincular' }));
+    expect(
+      screen.getByRole('group', { name: 'Desvincular Maria desta organização?' }),
+    ).toHaveTextContent('só a esta organização');
+    await usuario.click(screen.getByRole('button', { name: 'Desvincular' }));
 
-    expect(confirmar).toHaveBeenCalledOnce();
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Maria não faz mais parte da organização.',
     );
@@ -494,12 +526,12 @@ describe('MembersPage', () => {
       '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
       '/organizacoes/2/membros': { body: MEMBROS },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     const usuario = userEvent.setup();
 
     renderizar();
 
     await usuario.click(await screen.findByRole('button', { name: 'Desvincular' }));
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }));
 
     expect(api.chamadasPara('/membros/12')).toHaveLength(0);
     expect(screen.getByText('maria@grupo.org')).toBeInTheDocument();
@@ -511,7 +543,6 @@ describe('MembersPage', () => {
       '/users/me/organizacoes': { body: ORGANIZACOES_DO_USUARIO },
       '/organizacoes/2/membros': { body: MEMBROS },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const usuario = userEvent.setup();
 
     renderizar();
@@ -523,6 +554,7 @@ describe('MembersPage', () => {
       '/membros/12': { status: 404, body: { erro: 'Membro ativo não encontrado na organização' } },
     });
 
+    await usuario.click(screen.getByRole('button', { name: 'Desvincular' }));
     await usuario.click(screen.getByRole('button', { name: 'Desvincular' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(

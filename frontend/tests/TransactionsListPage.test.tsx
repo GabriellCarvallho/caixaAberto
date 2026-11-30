@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TransactionsListPage } from '../src/pages/TransactionsListPage';
 import { hojeISO, mesAtual, primeiroDiaDoMesAtual } from '../src/lib/data';
 import { formatarCompetencia, formatarData } from '../src/lib/formato';
+import { caminhoDaListagem } from '../src/lib/listagemLancamentos';
 import { autenticar, stubApi } from './helpers/api';
 import { escolherDia } from './helpers/campos';
 
@@ -40,9 +41,9 @@ const LISTAGEM = {
   },
 };
 
-function renderizar() {
+function renderizar(endereco = '/lancamentos') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[endereco]}>
       <TransactionsListPage />
     </MemoryRouter>,
   );
@@ -194,8 +195,8 @@ describe('TransactionsListPage', () => {
     await screen.findByText(`Nenhum lançamento em ${formatarCompetencia(mesAtual())}`);
 
     // Dia 2, e nao 1: o dia 1 e o inicio padrao, e o recorte continuaria sendo o do mes.
+    // O filtro vale assim que o dia e escolhido; nao existe mais o botao Filtrar.
     await escolherDia(usuario, 'De', 2);
-    await usuario.click(screen.getByRole('button', { name: 'Filtrar' }));
 
     expect(await screen.findByText('Nenhum lançamento no período')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Limpar filtros' })).toBeInTheDocument();
@@ -377,6 +378,76 @@ describe('TransactionsListPage', () => {
       await screen.findByRole('region', { name: 'Lançamentos' });
 
       expect(screen.queryByRole('button', { name: 'Exportar CSV' })).not.toBeInTheDocument();
+    });
+  });
+  // Os filtros valem na hora e moram na URL, entao voltar do detalhe reabre o mesmo recorte.
+  describe('recorte da listagem', () => {
+    const TRES_PAGINAS = {
+      ...LISTAGEM,
+      '/lancamentos': {
+        body: {
+          ...LISTAGEM['/lancamentos'].body,
+          paginacao: { pagina: 1, tamanhoPagina: 20, total: 45, totalPaginas: 3 },
+        },
+      },
+    };
+
+    it('volta para a primeira página quando um filtro muda', async () => {
+      autenticar();
+      const api = stubApi(TRES_PAGINAS);
+      const usuario = userEvent.setup();
+
+      renderizar();
+
+      await usuario.click(await screen.findByRole('button', { name: 'Próxima' }));
+      await vi.waitFor(() =>
+        expect(api.chamadasPara('/lancamentos?').at(-1)?.url).toContain('pagina=2'),
+      );
+
+      await usuario.selectOptions(screen.getByLabelText('Tipo'), 'SAIDA');
+
+      await vi.waitFor(() =>
+        expect(api.chamadasPara('/lancamentos?').at(-1)?.url).toContain('tipo=SAIDA'),
+      );
+      expect(api.chamadasPara('/lancamentos?').at(-1)?.url).toContain('pagina=1');
+    });
+
+    it('abre com o recorte que está no endereço', async () => {
+      autenticar();
+      const api = stubApi(LISTAGEM);
+
+      renderizar('/lancamentos?dataInicio=2026-01-01&dataFim=2026-03-31&tipo=ENTRADA&pagina=2');
+
+      await screen.findByRole('region', { name: 'Lançamentos' });
+
+      const url = api.chamadasPara('/lancamentos?')[0]!.url;
+      expect(url).toContain('dataInicio=2026-01-01');
+      expect(url).toContain('dataFim=2026-03-31');
+      expect(url).toContain('tipo=ENTRADA');
+      expect(url).toContain('pagina=2');
+      expect(screen.getByLabelText('Tipo')).toHaveValue('ENTRADA');
+    });
+
+    it('guarda o recorte para o voltar das telas de detalhe', async () => {
+      autenticar();
+      stubApi(LISTAGEM);
+
+      renderizar('/lancamentos?dataInicio=2026-01-01&dataFim=2026-03-31');
+
+      await screen.findByRole('region', { name: 'Lançamentos' });
+
+      expect(caminhoDaListagem()).toBe('/lancamentos?dataInicio=2026-01-01&dataFim=2026-03-31');
+    });
+
+    it('não tem mais o botão Filtrar, que não fazia nada', async () => {
+      autenticar();
+      stubApi(LISTAGEM);
+
+      renderizar();
+
+      await screen.findByRole('region', { name: 'Lançamentos' });
+
+      expect(screen.queryByRole('button', { name: 'Filtrar' })).not.toBeInTheDocument();
     });
   });
 });

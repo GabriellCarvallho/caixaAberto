@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
+import { ConfirmacaoAcao } from '../components/ui/ConfirmacaoAcao';
 import { EstadoVazio } from '../components/ui/EstadoVazio';
 import { TabelaEsqueleto } from '../components/ui/TabelaEsqueleto';
 import { TabelaRolavel } from '../components/ui/TabelaRolavel';
@@ -327,24 +328,16 @@ export function CategoriesPage() {
                         {escrita && (
                           <td data-coluna="texto" data-campo="acoes">
                             {confirmandoExclusaoId === categoria.id ? (
-                              <div className="acoes">
-                                <span>Confirmar exclusão?</span>
-                                <button
-                                  type="button"
-                                  disabled={excluindo}
-                                  onClick={() => confirmarExclusao(categoria)}
-                                >
-                                  {excluindo ? 'Excluindo...' : 'Confirmar'}
-                                </button>
-                                <button
-                                  type="button"
-                                  data-variante="secundario"
-                                  disabled={excluindo}
-                                  onClick={() => setConfirmandoExclusaoId(null)}
-                                >
-                                  Cancelar
-                                </button>
-                              </div>
+                              <ConfirmacaoAcao
+                                perigo
+                                pergunta={`Excluir a categoria ${categoria.nome}?`}
+                                consequencia="Ela some das opções de lançamentos novos. Os lançamentos que já a usam continuam com o nome dela no extrato e nos relatórios."
+                                rotuloConfirmar="Excluir"
+                                rotuloProcessando="Excluindo..."
+                                processando={excluindo}
+                                aoConfirmar={() => void confirmarExclusao(categoria)}
+                                aoCancelar={() => setConfirmandoExclusaoId(null)}
+                              />
                             ) : (
                               <div className="acoes">
                                 <button
@@ -356,7 +349,7 @@ export function CategoriesPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  data-variante="secundario"
+                                  data-variante="perigo"
                                   onClick={() => setConfirmandoExclusaoId(categoria.id)}
                                 >
                                   Excluir

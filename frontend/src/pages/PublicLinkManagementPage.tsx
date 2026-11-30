@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import { ConfirmacaoAcao } from '../components/ui/ConfirmacaoAcao';
 import { ApiError, apiRequest } from '../lib/httpClient';
 import { useTituloPagina } from '../lib/useTituloPagina';
 
@@ -21,6 +22,7 @@ export function PublicLinkManagementPage() {
   const [processando, setProcessando] = useState(false);
   const [copiando, setCopiando] = useState(false);
   const [carregando, setCarregando] = useState(true);
+  const [confirmandoNovoLink, setConfirmandoNovoLink] = useState(false);
 
   const urlPublica = useMemo(() => (link ? montarUrlPublica(link.token) : ''), [link]);
 
@@ -65,6 +67,7 @@ export function PublicLinkManagementPage() {
         method: 'POST',
       });
       setLink(resposta);
+      setConfirmandoNovoLink(false);
       setMensagem('Link público gerado e ativado.');
     } catch (error) {
       setErro(error instanceof ApiError ? error.message : 'Não foi possível gerar o link público');
@@ -144,38 +147,63 @@ export function PublicLinkManagementPage() {
           </label>
         )}
 
-        <div className="public-link-actions">
-          <button type="button" onClick={gerarLink} disabled={processando || carregando}>
-            {link ? 'Gerar novo link' : 'Gerar link público'}
-          </button>
+        {/* Copiar e a acao do dia a dia, por isso e a principal. Gerar outro link derruba o
+            endereco ja divulgado e passa por confirmacao. Ativar e desativar viram um botao so,
+            que mostra a acao possivel agora. */}
+        {!link ? (
+          <div className="public-link-actions">
+            <button type="button" onClick={gerarLink} disabled={processando || carregando}>
+              {processando ? 'Gerando...' : 'Gerar link público'}
+            </button>
+          </div>
+        ) : confirmandoNovoLink ? (
+          <ConfirmacaoAcao
+            perigo
+            pergunta="Gerar um novo link público?"
+            consequencia="O endereço atual para de funcionar na hora, e quem já o recebeu não consegue mais abrir a prestação de contas. Você precisará divulgar o novo endereço."
+            rotuloConfirmar="Gerar novo link"
+            rotuloProcessando="Gerando..."
+            processando={processando}
+            aoConfirmar={() => void gerarLink()}
+            aoCancelar={() => setConfirmandoNovoLink(false)}
+          />
+        ) : (
+          <div className="public-link-actions">
+            <button type="button" onClick={copiarLink} disabled={copiando || carregando}>
+              {copiando ? 'Copiando...' : 'Copiar'}
+            </button>
 
-          <button
-            type="button"
-            data-variante="secundario"
-            onClick={copiarLink}
-            disabled={!link || copiando || carregando}
-          >
-            {copiando ? 'Copiando...' : 'Copiar'}
-          </button>
+            {link.ativo && (
+              <a
+                className="acao"
+                data-variante="secundario"
+                href={urlPublica}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Abrir página
+              </a>
+            )}
 
-          <button
-            type="button"
-            data-variante="secundario"
-            onClick={() => alterarEstado(true)}
-            disabled={!link || link.ativo || processando || carregando}
-          >
-            Ativar
-          </button>
+            <button
+              type="button"
+              data-variante="secundario"
+              onClick={() => alterarEstado(!link.ativo)}
+              disabled={processando || carregando}
+            >
+              {link.ativo ? 'Desativar' : 'Ativar'}
+            </button>
 
-          <button
-            type="button"
-            data-variante="secundario"
-            onClick={() => alterarEstado(false)}
-            disabled={!link || !link.ativo || processando || carregando}
-          >
-            Desativar
-          </button>
-        </div>
+            <button
+              type="button"
+              data-variante="secundario"
+              onClick={() => setConfirmandoNovoLink(true)}
+              disabled={processando || carregando}
+            >
+              Gerar novo link
+            </button>
+          </div>
+        )}
       </section>
 
       {mensagem && <p role="status">{mensagem}</p>}

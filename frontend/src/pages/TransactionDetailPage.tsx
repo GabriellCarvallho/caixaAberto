@@ -3,11 +3,13 @@ import type { FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { ReceiptDetailPreview, ReceiptUploadField } from '../components/ReceiptAttachment';
+import { ConfirmacaoAcao } from '../components/ui/ConfirmacaoAcao';
 import { dataISOLocal } from '../lib/data';
 import { formatarData, formatarMoeda, rotuloStatus, valorComSinal } from '../lib/formato';
 import { ApiError, apiRequest, apiUploadRequest } from '../lib/httpClient';
 import { podeEscrever } from '../lib/session';
 import { useTituloPagina } from '../lib/useTituloPagina';
+import { caminhoDaListagem } from '../lib/listagemLancamentos';
 
 type TransactionType = 'ENTRADA' | 'SAIDA';
 
@@ -186,7 +188,7 @@ export function TransactionDetailPage() {
       <main>
         <p role="alert">{erro ?? 'Lançamento não encontrado.'}</p>
         <p>
-          <Link to="/lancamentos">Voltar para a listagem</Link>
+          <Link to={caminhoDaListagem()}>Voltar para a listagem</Link>
         </p>
       </main>
     );
@@ -224,7 +226,7 @@ export function TransactionDetailPage() {
             <button
               type="button"
               className="acao"
-              data-variante="secundario"
+              data-variante="perigo"
               onClick={() => setConfirmandoEstorno(true)}
             >
               Estornar lançamento
@@ -233,21 +235,16 @@ export function TransactionDetailPage() {
         )}
 
         {podeEstornar && confirmandoEstorno && (
-          <div className="acoes" role="group" aria-label="Confirmar estorno do lançamento">
-            <span>Confirmar estorno?</span>
-            <button type="button" className="acao" disabled={estornando} onClick={handleEstornar}>
-              {estornando ? 'Estornando...' : 'Confirmar'}
-            </button>
-            <button
-              type="button"
-              className="acao"
-              data-variante="secundario"
-              disabled={estornando}
-              onClick={() => setConfirmandoEstorno(false)}
-            >
-              Cancelar
-            </button>
-          </div>
+          <ConfirmacaoAcao
+            perigo
+            pergunta="Estornar este lançamento?"
+            consequencia="O estorno não pode ser desfeito. O lançamento continua no histórico, marcado como estornado, mas sai dos totais e do saldo."
+            rotuloConfirmar="Estornar"
+            rotuloProcessando="Estornando..."
+            processando={estornando}
+            aoConfirmar={() => void handleEstornar()}
+            aoCancelar={() => setConfirmandoEstorno(false)}
+          />
         )}
       </div>
 
@@ -338,7 +335,7 @@ export function TransactionDetailPage() {
       )}
 
       <p>
-        <Link to="/lancamentos">Voltar para a listagem</Link>
+        <Link to={caminhoDaListagem()}>Voltar para a listagem</Link>
       </p>
     </main>
   );

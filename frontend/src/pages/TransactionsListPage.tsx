@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { EstadoVazio } from '../components/ui/EstadoVazio';
 import { IconeComprovante } from '../components/ui/IconeComprovante';
@@ -16,6 +15,7 @@ import {
   valorComSinal,
 } from '../lib/formato';
 import { ApiError, apiBlobRequest, apiRequest } from '../lib/httpClient';
+import { lembrarBuscaDaListagem } from '../lib/listagemLancamentos';
 import { podeEscrever } from '../lib/session';
 import { useTituloPagina } from '../lib/useTituloPagina';
 
@@ -117,6 +117,36 @@ function montarQueryFiltros(filtros: Filtros): URLSearchParams {
   return params;
 }
 
+// O recorte fica na URL: voltar do detalhe, recarregar a pagina ou mandar o endereco a alguem
+// reabre a mesma lista. As datas vao sempre, mesmo vazias, porque "sem periodo" (todo o
+// historico) e uma escolha diferente de "nada escolhido ainda", que abre o mes corrente.
+function lerFiltros(params: URLSearchParams): Filtros {
+  if (!params.has('dataInicio') && !params.has('dataFim')) return filtrosIniciais();
+
+  const tipo = params.get('tipo');
+
+  return {
+    dataInicio: params.get('dataInicio') ?? '',
+    dataFim: params.get('dataFim') ?? '',
+    tipo: tipo === 'ENTRADA' || tipo === 'SAIDA' ? tipo : '',
+    categoriaId: params.get('categoriaId') ?? '',
+    usuarioId: params.get('usuarioId') ?? '',
+  };
+}
+
+function escreverFiltros(filtros: Filtros, pagina: number): URLSearchParams {
+  const params = new URLSearchParams();
+
+  params.set('dataInicio', filtros.dataInicio);
+  params.set('dataFim', filtros.dataFim);
+  if (filtros.tipo) params.set('tipo', filtros.tipo);
+  if (filtros.categoriaId) params.set('categoriaId', filtros.categoriaId);
+  if (filtros.usuarioId) params.set('usuarioId', filtros.usuarioId);
+  if (pagina > 1) params.set('pagina', String(pagina));
+
+  return params;
+}
+
 // No celular os filtros ficam recolhidos e esta frase diz o recorte em uso.
 function resumirFiltros(
   filtros: Filtros,
@@ -154,8 +184,28 @@ export function TransactionsListPage() {
 
   const escrita = podeEscrever();
 
-  const [filtros, setFiltros] = useState<Filtros>(filtrosIniciais);
-  const [pagina, setPagina] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const busca = params.toString();
+  // A chave em texto segura a identidade dos filtros entre renderizacoes; sem ela o efeito que
+  // carrega a lista rodaria de novo a cada render.
+  const filtros = useMemo(() => lerFiltros(new URLSearchParams(busca)), [busca]);
+  const pagina = Math.max(1, Number(new URLSearchParams(busca).get('pagina')) || 1);
+
+  useEffect(() => {
+    lembrarBuscaDaListagem(busca);
+  }, [busca]);
+
+  // Os filtros valem assim que mudam, e toda mudanca volta para a pagina 1. Antes a pagina ficava
+  // onde estava, e a pagina 3 de um recorte menor aparecia vazia como se nada existisse.
+  function setFiltros(proximos: Filtros | ((atual: Filtros) => Filtros)) {
+    const novos = typeof proximos === 'function' ? proximos(filtros) : proximos;
+    setParams(escreverFiltros(novos, 1), { replace: true });
+  }
+
+  function setPagina(proxima: number | ((atual: number) => number)) {
+    const nova = typeof proxima === 'function' ? proxima(pagina) : proxima;
+    setParams(escreverFiltros(filtros, nova));
+  }
   const [resultado, setResultado] = useState<TransactionListResponse | null>(null);
   const [categorias, setCategorias] = useState<CategoryOption[]>([]);
   const [responsaveis, setResponsaveis] = useState<ResponsavelOption[]>([]);
@@ -234,14 +284,8 @@ export function TransactionsListPage() {
     };
   }, [filtros, pagina]);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPagina(1);
-  }
-
   function limparFiltros() {
     setFiltros(SEM_FILTROS);
-    setPagina(1);
   }
 
   async function exportarCsv() {
@@ -317,7 +361,8 @@ export function TransactionsListPage() {
         )}
       </div>
 
-      <form onSubmit={handleSubmit}>
+      {/* Os filtros se aplicam sozinhos; o formulario so segura o Enter de um campo. */}
+      <form onSubmit={(event) => event.preventDefault()}>
         <fieldset className="filtros" data-recolhivel data-aberto={filtrosAbertos}>
           <legend>Filtrar</legend>
 
@@ -401,8 +446,6 @@ export function TransactionsListPage() {
                 ))}
               </select>
             </label>
-
-            <button type="submit">Filtrar</button>
           </div>
         </fieldset>
       </form>
