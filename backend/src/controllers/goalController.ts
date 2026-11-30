@@ -90,3 +90,17 @@ export async function updateGoal(
     next(error);
   }
 }
+
+export async function deleteGoal(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = goalIdParamSchema.parse(request.params);
+    await goalService.deleteGoal(getContexto(request).organizacaoId, id);
+    response.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}

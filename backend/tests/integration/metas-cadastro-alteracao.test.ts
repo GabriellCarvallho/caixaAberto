@@ -86,4 +86,69 @@ describe('cadastro e alteração de metas', () => {
       .send(validGoal);
     expect(response.status).toBe(403);
   });
+  describe('exclusão de meta', () => {
+    it('exclui a meta da organização, que some da listagem', async () => {
+      const ctx = await member();
+      const created = await request(createApp())
+        .post('/metas')
+        .set('Authorization', ctx.authorization)
+        .send(validGoal);
+
+      const removed = await request(createApp())
+        .delete(`/metas/${created.body.id}`)
+        .set('Authorization', ctx.authorization);
+      const list = await request(createApp()).get('/metas').set('Authorization', ctx.authorization);
+
+      expect(removed.status).toBe(204);
+      expect(removed.body).toEqual({});
+      expect(list.body.dados).toEqual([]);
+    });
+
+    it('não exclui meta de outra organização nem meta inexistente', async () => {
+      const ctx = await member();
+      const other = await member();
+      const foreign = await request(createApp())
+        .post('/metas')
+        .set('Authorization', other.authorization)
+        .send(validGoal);
+
+      const attempt = await request(createApp())
+        .delete(`/metas/${foreign.body.id}`)
+        .set('Authorization', ctx.authorization);
+      const missing = await request(createApp())
+        .delete('/metas/999999')
+        .set('Authorization', ctx.authorization);
+      const otherList = await request(createApp())
+        .get('/metas')
+        .set('Authorization', other.authorization);
+
+      expect(attempt.status).toBe(404);
+      expect(missing.status).toBe(404);
+      expect(otherList.body.dados).toHaveLength(1);
+    });
+
+    it('restringe a exclusão ao tesoureiro e valida o id', async () => {
+      const treasurer = await member();
+      const created = await request(createApp())
+        .post('/metas')
+        .set('Authorization', treasurer.authorization)
+        .send(validGoal);
+      const consultant = await createUser();
+      await createMembership({
+        userId: consultant.id,
+        organizationId: treasurer.organization.id,
+        role: 'CONSULTOR',
+      });
+
+      const forbidden = await request(createApp())
+        .delete(`/metas/${created.body.id}`)
+        .set('Authorization', createAuthorizationHeader(consultant));
+      const invalid = await request(createApp())
+        .delete('/metas/abc')
+        .set('Authorization', treasurer.authorization);
+
+      expect(forbidden.status).toBe(403);
+      expect(invalid.status).toBe(400);
+    });
+  });
 });

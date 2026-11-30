@@ -881,6 +881,22 @@ Erros:
 - `403`: papel sem permissão;
 - `404`: meta inexistente ou de outra organização.
 
+### `DELETE /metas/{id}`
+
+Exige autenticação e papel `TESOUREIRO`. Exclui a meta da organização do contexto. A exclusão é
+física: a meta não tem lançamento ligado a ela, já que o progresso sai das entradas do período, então
+nada mais muda. A meta some de `GET /metas` e da página pública. O motivo está em
+[`DECISIONS.md`](DECISIONS.md), em 2026-11-30.
+
+Sucesso `204`, sem corpo.
+
+Erros:
+
+- `400`: ID inválido;
+- `401`: autenticação ausente ou inválida;
+- `403`: papel sem permissão;
+- `404`: meta inexistente ou de outra organização.
+
 ## Extrato e painéis
 
 ### `GET /extrato`

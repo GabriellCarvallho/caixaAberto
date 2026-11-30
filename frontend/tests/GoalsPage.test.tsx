@@ -46,6 +46,7 @@ describe('GoalsPage', () => {
     expect(within(meta).getByText('25%')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Cadastrar meta' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument();
   });
 
   it('cadastra uma meta com o valor normalizado', async () => {
@@ -148,5 +149,63 @@ describe('GoalsPage', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Nenhuma alteração para salvar.');
     expect(api.chamadas.filter((chamada) => chamada.method === 'PUT')).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Cadastrar' })).toBeInTheDocument();
+  });
+  // Meta cadastrada por engano: excluir passa por confirmacao e tira a meta da tela.
+  it('exclui uma meta depois da confirmação', async () => {
+    autenticar();
+    stubMetas();
+    const usuario = userEvent.setup();
+
+    render(<GoalsPage />);
+
+    const meta = (await screen.findByRole('heading', { name: 'Camisetas' })).closest('article')!;
+    await usuario.click(within(meta).getByRole('button', { name: 'Excluir' }));
+
+    const confirmacao = screen.getByRole('group', { name: 'Excluir a meta Camisetas?' });
+    expect(confirmacao).toHaveTextContent('Os lançamentos não mudam');
+
+    const api = stubApi({ '/metas/2': { status: 204 } });
+    await usuario.click(within(confirmacao).getByRole('button', { name: 'Excluir' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Meta "Camisetas" excluída.');
+    expect(api.chamadasPara('/metas/2')[0]!.method).toBe('DELETE');
+    expect(screen.queryByRole('heading', { name: 'Camisetas' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Festa de formatura' })).toBeInTheDocument();
+  });
+
+  it('não exclui quando a confirmação é cancelada', async () => {
+    autenticar();
+    const api = stubMetas();
+    const usuario = userEvent.setup();
+
+    render(<GoalsPage />);
+
+    const meta = (await screen.findByRole('heading', { name: 'Camisetas' })).closest('article')!;
+    await usuario.click(within(meta).getByRole('button', { name: 'Excluir' }));
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(api.chamadas.filter((chamada) => chamada.method === 'DELETE')).toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'Camisetas' })).toBeInTheDocument();
+  });
+
+  it('mantém a meta e avisa quando a exclusão falha', async () => {
+    autenticar();
+    stubMetas();
+    const usuario = userEvent.setup();
+
+    render(<GoalsPage />);
+
+    const meta = (await screen.findByRole('heading', { name: 'Camisetas' })).closest('article')!;
+    await usuario.click(within(meta).getByRole('button', { name: 'Excluir' }));
+
+    stubApi({ '/metas/2': { status: 404, body: { erro: 'Meta não encontrada' } } });
+    await usuario.click(
+      within(screen.getByRole('group', { name: /Excluir a meta/ })).getByRole('button', {
+        name: 'Excluir',
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Meta não encontrada');
+    expect(screen.getByRole('heading', { name: 'Camisetas' })).toBeInTheDocument();
   });
 });

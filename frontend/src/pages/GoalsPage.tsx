@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
+import { ConfirmacaoAcao } from '../components/ui/ConfirmacaoAcao';
 import { EstadoVazio } from '../components/ui/EstadoVazio';
 import { hojeISO } from '../lib/data';
 import { formatarData, formatarMoeda } from '../lib/formato';
@@ -105,6 +106,8 @@ export function GoalsPage() {
   const [editando, setEditando] = useState<Goal | null>(null);
   const descricaoRef = useRef<HTMLInputElement>(null);
   const [salvando, setSalvando] = useState(false);
+  const [confirmandoExclusaoId, setConfirmandoExclusaoId] = useState<string | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
 
   const carregarMetas = useCallback(async () => {
     setCarregando(true);
@@ -145,6 +148,26 @@ export function GoalsPage() {
     setForm(VALORES_VAZIOS);
     setErrosCampos({});
     setErroFormulario(null);
+  }
+
+  // Meta cadastrada por engano nao tinha como sair da tela. A exclusao e fisica: a meta nao tem
+  // lancamento ligado a ela, e o progresso das outras nao muda.
+  async function excluir(meta: Goal) {
+    setExcluindo(true);
+    setErro(null);
+    setMensagem(null);
+
+    try {
+      await apiRequest<void>(`/metas/${meta.id}`, { method: 'DELETE' });
+      setMetas((atuais) => atuais.filter((item) => item.id !== meta.id));
+      if (editando?.id === meta.id) cancelarEdicao();
+      setConfirmandoExclusaoId(null);
+      setMensagem(`Meta "${meta.descricao}" excluída.`);
+    } catch (error) {
+      setErro(error instanceof ApiError ? error.message : 'Não foi possível excluir a meta.');
+    } finally {
+      setExcluindo(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -318,17 +341,36 @@ export function GoalsPage() {
                   <strong>{meta.percentual.toLocaleString('pt-BR')}%</strong>
                 </div>
 
-                {escrita && (
-                  <div className="acoes">
-                    <button
-                      type="button"
-                      data-variante="secundario"
-                      onClick={() => iniciarEdicao(meta)}
-                    >
-                      Editar
-                    </button>
-                  </div>
-                )}
+                {escrita &&
+                  (confirmandoExclusaoId === meta.id ? (
+                    <ConfirmacaoAcao
+                      perigo
+                      pergunta={`Excluir a meta ${meta.descricao}?`}
+                      consequencia="Ela some desta tela e da página pública. Os lançamentos não mudam, porque a meta só acompanha as entradas."
+                      rotuloConfirmar="Excluir"
+                      rotuloProcessando="Excluindo..."
+                      processando={excluindo}
+                      aoConfirmar={() => void excluir(meta)}
+                      aoCancelar={() => setConfirmandoExclusaoId(null)}
+                    />
+                  ) : (
+                    <div className="acoes">
+                      <button
+                        type="button"
+                        data-variante="secundario"
+                        onClick={() => iniciarEdicao(meta)}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        data-variante="perigo"
+                        onClick={() => setConfirmandoExclusaoId(meta.id)}
+                      >
+                        Excluir
+                      </button>
+                    </div>
+                  ))}
               </article>
             ))
           )}

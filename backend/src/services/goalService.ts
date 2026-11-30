@@ -100,3 +100,8 @@ export async function updateGoal(
   if (!goal) throw new AppError(404, 'Meta não encontrada');
   return toGoalResponse(goal);
 }
+
+export async function deleteGoal(organizationId: bigint, id: bigint): Promise<void> {
+  const deleted = await goalRepository.deleteGoal(id, organizationId);
+  if (!deleted) throw new AppError(404, 'Meta não encontrada');
+}

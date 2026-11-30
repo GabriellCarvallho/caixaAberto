@@ -10,5 +10,12 @@ const router = Router();
 router.get('/', authenticate, loadContext, goalController.listGoals);
 router.post('/', authenticate, loadContext, requireRole('TESOUREIRO'), goalController.createGoal);
 router.put('/:id', authenticate, loadContext, requireRole('TESOUREIRO'), goalController.updateGoal);
+router.delete(
+  '/:id',
+  authenticate,
+  loadContext,
+  requireRole('TESOUREIRO'),
+  goalController.deleteGoal,
+);
 
 export default router;

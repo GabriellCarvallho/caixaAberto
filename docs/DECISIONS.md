@@ -222,3 +222,14 @@ ativo (contexto, lista de organizações do usuário, conta que responde a outro
 organização de fora sem precisar de filtro novo. Reativar não tem rota: se for preciso, o caminho
 é reativar a organização e os vínculos que estavam ativos na data da exclusão, o que exigiria
 guardar essa data.
+
+## 2026-11-30: Exclusão física de meta
+
+A avaliação pelas heurísticas de Nielsen apontou que uma meta cadastrada por engano não tinha como
+sair da tela (controle e liberdade do usuário). Entrou `DELETE /metas/{id}`, e a exclusão é física,
+diferente da organização, da categoria e do lançamento.
+
+A diferença é que a meta não guarda nada da trilha de auditoria. Nenhuma tabela aponta para `META`,
+e o progresso é calculado na hora a partir das entradas da organização no período da meta. Apagar a
+linha não muda saldo, extrato, relatório nem o progresso das outras metas. Uma coluna de situação só
+para esconder a meta acrescentaria filtro em toda consulta sem proteger informação alguma.
