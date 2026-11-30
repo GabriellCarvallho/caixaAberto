@@ -236,7 +236,7 @@ describe('PublicTransparencyPage', () => {
     await screen.findByText('Comissão de Formatura');
 
     await usuario.click(screen.getByLabelText('Mês'));
-    const painel = screen.getByRole('dialog', { name: 'Escolher competência' });
+    const painel = screen.getByRole('dialog', { name: 'Escolher mês' });
     await usuario.click(within(painel).getByRole('button', { name: 'jun' }));
 
     expect(api.chamadasPara('/transparency/').at(-1)?.url).toContain('mes=2026-06');

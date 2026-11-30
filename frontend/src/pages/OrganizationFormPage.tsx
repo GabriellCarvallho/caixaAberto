@@ -207,9 +207,18 @@ export function OrganizationFormPage({ modo }: OrganizationFormPageProps) {
 
         {erro && <p role="alert">{erro}</p>}
 
-        <button type="submit" disabled={salvando}>
-          {salvando ? 'Salvando...' : editar ? 'Salvar alterações' : 'Criar organização'}
-        </button>
+        <div className="acoes">
+          <button type="submit" disabled={salvando}>
+            {salvando ? 'Salvando...' : editar ? 'Salvar alterações' : 'Criar organização'}
+          </button>
+          {/* Quem ja trabalha em outra organizacao desiste pelo Cancelar, como nos outros
+              formularios. Quem nao tem nenhuma nao tem para onde voltar. */}
+          {temOutra && (
+            <Link className="acao" data-variante="secundario" to="/organizacao">
+              Cancelar
+            </Link>
+          )}
+        </div>
       </form>
 
       {editar && organizacaoSelecionada && (
@@ -217,12 +226,6 @@ export function OrganizationFormPage({ modo }: OrganizationFormPageProps) {
           id={organizacaoSelecionada.organizacao.id}
           nome={organizacaoSelecionada.organizacao.nome}
         />
-      )}
-
-      {temOutra && (
-        <p>
-          <Link to="/organizacao">Voltar para a organização atual</Link>
-        </p>
       )}
     </main>
   );

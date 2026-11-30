@@ -77,18 +77,19 @@ describe('OrganizationFormPage', () => {
     });
   });
 
-  it('oferece voltar a quem já trabalha em outra organização (US07)', async () => {
+  it('oferece Cancelar a quem já trabalha em outra organização (US07)', async () => {
     autenticar();
     stubApi({ '/users/me/organizacoes': VINCULOS });
     renderizar('/organizacao/nova');
 
-    expect(
-      await screen.findByRole('link', { name: 'Voltar para a organização atual' }),
-    ).toHaveAttribute('href', '/organizacao');
+    expect(await screen.findByRole('link', { name: 'Cancelar' })).toHaveAttribute(
+      'href',
+      '/organizacao',
+    );
     expect(screen.getByText(/Você será tesoureiro da nova organização/)).toBeInTheDocument();
   });
 
-  it('não oferece voltar a quem ainda não tem organização (US07)', async () => {
+  it('não oferece Cancelar a quem ainda não tem organização (US07)', async () => {
     autenticar();
     stubApi({ '/users/me/organizacoes': { body: { dados: [] } } });
     renderizar('/organizacao/nova');
@@ -96,9 +97,7 @@ describe('OrganizationFormPage', () => {
     expect(
       await screen.findByText('Cadastre a organização que será usada como contexto de trabalho.'),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: 'Voltar para a organização atual' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument();
   });
 
   it('recusa fim da gestão antes do início sem chamar a API (US07)', async () => {
@@ -246,7 +245,7 @@ describe('OrganizationFormPage', () => {
     stubApi({ '/users/me/organizacoes': VINCULOS });
     renderizar('/organizacao/nova');
 
-    await screen.findByRole('link', { name: 'Voltar para a organização atual' });
+    await screen.findByRole('link', { name: 'Cancelar' });
     expect(screen.queryByRole('button', { name: 'Excluir organização' })).not.toBeInTheDocument();
   });
 });
