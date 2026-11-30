@@ -12,6 +12,7 @@ import { loadContext, requireRole } from './middlewares/load-context.js';
 import { requestLogger } from './middlewares/request-logger.js';
 import { testContextMiddleware } from './middlewares/test-context.js';
 
+import accessRequestRouter from './routers/accessRequestRouter.js';
 import authRouter from './routers/authRouter.js';
 import categoryRouter from './routers/categoryRouter.js';
 import organizationRouter from './routers/organizationRouter.js';
@@ -80,6 +81,7 @@ export function createApp() {
   }
 
   app.use('/auth/senha', passwordResetRouter);
+  app.use('/solicitacoes-acesso', accessRequestRouter);
   app.use('/auth', authRouter);
   app.use('/organizacoes', organizationRouter);
   app.use('/users', userRouter);

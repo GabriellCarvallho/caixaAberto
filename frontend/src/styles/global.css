@@ -1280,6 +1280,38 @@ td[data-coluna='acao'] {
   overflow-wrap: anywhere;
 }
 
+.pedido-acesso__nota {
+  margin-bottom: var(--space-4);
+  font-size: 0.875rem;
+}
+
+.apresentacao__pedido {
+  display: block;
+  margin-top: var(--space-3);
+}
+
+/* Pedido de acesso enviado: a confirmacao toma o lugar do formulario. */
+.pedido-enviado {
+  padding: var(--space-4);
+  background: var(--color-status-bg);
+  border-left: 3px solid var(--color-entrada);
+  border-radius: var(--radius);
+}
+
+.pedido-enviado__titulo {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+/* Fora da tela e fora da leitura: so quem preenche o HTML as cegas encontra o campo. */
+.campo-armadilha {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
 @media (min-width: 900px) {
   .apresentacao {
     grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
@@ -1882,6 +1914,13 @@ dd {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+/* Dica que fica fora do label (para nao entrar no nome do campo) continua colada a ele. */
+.formulario-coluna > small {
+  margin-top: calc(var(--space-2) * -1);
+  font-size: 0.8125rem;
+  color: var(--color-ink-soft);
 }
 
 .formulario-coluna--duas-colunas {

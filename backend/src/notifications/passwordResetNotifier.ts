@@ -1,4 +1,7 @@
 import { readEnvironment } from '../config/environment.js';
+import type { Environment } from '../config/environment.js';
+import { brevoConfigFromEnvironment, escapeHtml, sendBrevoEmail } from './brevo.js';
+import type { BrevoConfig } from './brevo.js';
 
 export interface PasswordResetMessage {
   name: string;
@@ -10,17 +13,6 @@ export interface PasswordResetMessage {
 export interface PasswordResetNotifier {
   send(message: PasswordResetMessage): Promise<void>;
 }
-
-export interface BrevoConfig {
-  apiKey: string;
-  senderEmail: string;
-}
-
-const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
-const SENDER_NAME = 'Caixa Aberto';
-
-// O pedido de redefinicao espera o envio para responder. Sem limite, uma API lenta prenderia a tela.
-const BREVO_TIMEOUT_MS = 10_000;
 
 // Sem as credenciais do Brevo (desenvolvimento, testes e CI), o link vai para o log do servidor.
 export const logNotifier: PasswordResetNotifier = {
@@ -37,15 +29,6 @@ function formatExpiry(expiresAt: Date): string {
     dateStyle: 'short',
     timeStyle: 'short',
   }).format(expiresAt);
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 export function buildResetEmail(message: PasswordResetMessage) {
@@ -74,53 +57,28 @@ export function buildResetEmail(message: PasswordResetMessage) {
   };
 }
 
-// Envio pela API HTTP do Brevo. O plano gratuito do Render bloqueia as portas de SMTP, entao o
-// e-mail sai por HTTPS. Falha vira erro, e o servico registra no log sem mudar a resposta da tela.
 export function createBrevoNotifier(
   config: BrevoConfig,
   fetchFn: typeof fetch = fetch,
 ): PasswordResetNotifier {
   return {
-    async send(message) {
-      const response = await fetchFn(BREVO_URL, {
-        method: 'POST',
-        headers: {
-          accept: 'application/json',
-          'content-type': 'application/json',
-          'api-key': config.apiKey,
-        },
-        body: JSON.stringify({
-          sender: { name: SENDER_NAME, email: config.senderEmail },
-          to: [{ email: message.email, name: message.name }],
-          ...buildResetEmail(message),
-        }),
-        signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
-      });
-
-      if (!response.ok) {
-        const detail = await response.text().catch(() => '');
-        throw new Error(`Brevo recusou o envio (HTTP ${response.status}): ${detail}`);
-      }
+    send(message) {
+      return sendBrevoEmail(
+        config,
+        { to: [{ email: message.email, name: message.name }], ...buildResetEmail(message) },
+        fetchFn,
+      );
     },
   };
 }
 
 // Escolhe pelo ambiente a cada envio, para a troca de variavel no Render valer sem mudar codigo.
-// So uma das duas configurada e erro de configuracao: o aviso vai para o log e o link tambem.
 export function notifierFromEnvironment(
-  env: Pick<ReturnType<typeof readEnvironment>, 'BREVO_API_KEY' | 'EMAIL_REMETENTE'>,
+  env: Pick<Environment, 'BREVO_API_KEY' | 'EMAIL_REMETENTE'>,
 ): PasswordResetNotifier {
-  if (env.BREVO_API_KEY && env.EMAIL_REMETENTE) {
-    return createBrevoNotifier({ apiKey: env.BREVO_API_KEY, senderEmail: env.EMAIL_REMETENTE });
-  }
+  const config = brevoConfigFromEnvironment(env);
 
-  if (env.BREVO_API_KEY || env.EMAIL_REMETENTE) {
-    console.warn(
-      '[redefinicao de senha] BREVO_API_KEY e EMAIL_REMETENTE precisam estar juntas; o link vai para o log.',
-    );
-  }
-
-  return logNotifier;
+  return config ? createBrevoNotifier(config) : logNotifier;
 }
 
 // Os testes trocam este send por um duble para ler o link sem enviar nada.
