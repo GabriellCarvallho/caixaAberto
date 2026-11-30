@@ -155,6 +155,11 @@ da URL do outro serviço. Preencha qualquer coisa, conclua a criação e corrija
 
 As duas URLs devem começar com `https://` e não terminar em barra.
 
+O link de "Esqueci minha senha" sai por e-mail pela API do Brevo quando `caixa-aberto-api` tem
+`BREVO_API_KEY` (a chave de API do Brevo) e `EMAIL_REMETENTE` (um remetente verificado no Brevo).
+Sem as duas, o link é registrado no log do serviço. O motivo está em
+[`docs/DECISIONS.md`](docs/DECISIONS.md), em 2026-11-30.
+
 O passo 4 é manual por um defeito do lado do Render, e não por escolha. A regra deveria estar no
 [`render.yaml`](render.yaml), mas o servidor recusa o blueprint com `services[1].routes is not
 allowed`, embora `routes` seja documentado para site estático e o arquivo valide sem erro contra o
