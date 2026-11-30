@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { AppFooter, AppHeader } from '../components/AppHeader';
 import { ApiError, apiRequest } from '../lib/httpClient';
@@ -20,10 +20,21 @@ interface LoginResponse {
 // perto de um minuto. Sem aviso, a tela parece travada logo no primeiro contato.
 const ESPERA_ATE_AVISAR_MS = 5000;
 
+// O destino vem do redirecionamento da area protegida. So caminhos internos sao aceitos, para o
+// state nao virar porta para outro site.
+function destinoDepoisDoLogin(state: unknown): string {
+  const de = (state as { de?: unknown } | null)?.de;
+
+  return typeof de === 'string' && de.startsWith('/') && !de.startsWith('//') && de !== '/login'
+    ? de
+    : '/lancamentos';
+}
+
 export function LoginPage() {
   useTituloPagina('Entrar');
 
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState<string | null>(null);
@@ -56,7 +67,7 @@ export function LoginPage() {
       clearSession();
       setToken(resposta.token);
 
-      navigate('/lancamentos', { replace: true });
+      navigate(destinoDepoisDoLogin(location.state), { replace: true });
     } catch (error) {
       setErro(error instanceof ApiError ? error.message : 'Não foi possível entrar');
     } finally {

@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { TransactionForm } from '../src/components/TransactionForm';
 import { autenticar, stubApi } from './helpers/api';
+import { hojeISO } from '../src/lib/data';
+import { formatarData } from '../src/lib/formato';
 import { escolherDia } from './helpers/campos';
 
 const CATEGORIAS = {
@@ -87,21 +89,29 @@ describe('TransactionForm', () => {
     expect(api.chamadasPara('/transactions')).toHaveLength(0);
   });
 
-  // O campo de data era input[type="date"] com required, entao o proprio navegador
-  // barrava o envio vazio. Agora o campo e um seletor, e quem barra e a validacao da tela.
-  it('não envia nada quando a data não foi escolhida', async () => {
-    const api = stubApi({ ...CATEGORIAS, ...LANCAMENTO_CRIADO });
+  // A maioria dos lancamentos e registrada no mesmo dia: a data ja vem com hoje e volta para hoje
+  // quando o formulario se limpa para o proximo registro.
+  it('abre com a data de hoje e volta para ela depois de salvar', async () => {
+    stubApi({ ...CATEGORIAS, ...LANCAMENTO_CRIADO });
     const usuario = userEvent.setup();
     renderizar();
 
-    await screen.findByRole('option', { name: /Mensalidade/ });
-    await usuario.selectOptions(screen.getByLabelText(/Categoria/), '1');
-    await usuario.type(screen.getByLabelText(/Valor/), '150.00');
-    await usuario.type(screen.getByLabelText(/Descrição/), 'Mensalidade sem data');
+    const hoje = formatarData(hojeISO());
+    expect(screen.getByLabelText(/Data/)).toHaveTextContent(hoje);
+
+    await preencher(usuario, { descricao: 'Mensalidade de outro dia' });
     await salvar(usuario);
 
-    expect(await screen.findByText('Informe a data do lançamento.')).toBeInTheDocument();
-    expect(api.chamadasPara('/transactions')).toHaveLength(0);
+    await waitFor(() => expect(screen.getByLabelText(/Descrição/)).toHaveValue(''));
+    expect(screen.getByLabelText(/Data/)).toHaveTextContent(hoje);
+  });
+
+  it('marca a origem como opcional', async () => {
+    stubApi(CATEGORIAS);
+    renderizar();
+
+    expect(await screen.findByLabelText(/Origem/)).toBeInTheDocument();
+    expect(screen.getByText('(opcional)')).toBeInTheDocument();
   });
 
   it('recusa valor zero ou negativo', async () => {

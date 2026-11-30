@@ -51,8 +51,8 @@ describe('EditTransactionPage', () => {
     await abrirFormulario();
 
     expect(screen.getByLabelText('Categoria')).toHaveValue('5');
-    expect(screen.getByLabelText('Valor (R$)')).toHaveValue('480.75');
-    expect(screen.getByLabelText('Destinatário')).toHaveValue('Decorações Silva');
+    expect(screen.getByLabelText('Valor (R$)')).toHaveValue('480,75');
+    expect(screen.getByLabelText(/Destinatário/)).toHaveValue('Decorações Silva');
     expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel de painéis');
   });
 

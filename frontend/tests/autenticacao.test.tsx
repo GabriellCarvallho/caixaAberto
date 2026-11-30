@@ -116,6 +116,57 @@ describe('ProtectedRoute', () => {
     expect(screen.queryByRole('heading', { name: 'Lançamentos' })).not.toBeInTheDocument();
   });
 
+  // Quem abre um link da area protegida sem sessao volta para ele depois de entrar.
+  it('depois do login volta para a página que a pessoa tentou abrir', async () => {
+    stubApi({
+      '/auth/login': {
+        body: { token: 'token-novo', usuario: { id: '1', nome: 'Ana', email: 'ana@exemplo.com' } },
+      },
+      '/users/me/organizacoes': { body: { dados: [ORGANIZACAO_DO_USUARIO] } },
+    });
+    const usuario = userEvent.setup();
+
+    render(
+      <MemoryRouter initialEntries={['/lancamentos/7?origem=link']}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="/lancamentos" element={<h1>Lançamentos</h1>} />
+            <Route path="/lancamentos/:id" element={<h1>Detalhe do lançamento</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await entrar(usuario);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Detalhe do lançamento' }),
+    ).toBeInTheDocument();
+  });
+
+  it('ignora um destino que não seja caminho interno', async () => {
+    stubApi({
+      '/auth/login': {
+        body: { token: 'token-novo', usuario: { id: '1', nome: 'Ana', email: 'ana@exemplo.com' } },
+      },
+    });
+    const usuario = userEvent.setup();
+
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/login', state: { de: '//outro-site.com' } }]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/lancamentos" element={<h1>Lançamentos</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await entrar(usuario);
+
+    expect(await screen.findByRole('heading', { name: 'Lançamentos' })).toBeInTheDocument();
+  });
+
   it('deixa passar quem tem sessão', async () => {
     autenticar();
     stubApi({ '/users/me/organizacoes': { body: { dados: [ORGANIZACAO_DO_USUARIO] } } });

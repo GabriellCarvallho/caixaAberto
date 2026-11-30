@@ -4,6 +4,13 @@ import { describe, expect, it } from 'vitest';
 
 import { GoalsPage } from '../src/pages/GoalsPage';
 import { autenticar, stubApi } from './helpers/api';
+import { escolherData } from './helpers/campos';
+
+// O prazo e escolhido no seletor, que anda mes a mes; datas perto de hoje mantem o teste curto.
+const HOJE = new Date();
+const PRAZO_FUTURO = `${HOJE.getFullYear() + 1}-06-30`;
+const MES_PASSADO = new Date(HOJE.getFullYear(), HOJE.getMonth() - 1, 1);
+const PRAZO_VENCIDO = `${MES_PASSADO.getFullYear()}-${String(MES_PASSADO.getMonth() + 1).padStart(2, '0')}-01`;
 
 const META_EM_ANDAMENTO = {
   id: '1',
@@ -57,8 +64,8 @@ describe('GoalsPage', () => {
     render(<GoalsPage />);
 
     await usuario.type(await screen.findByLabelText('Descrição'), 'Viagem');
-    await usuario.type(screen.getByLabelText('Valor-alvo (R$)'), '1234,50');
-    await usuario.type(screen.getByLabelText('Prazo'), '2999-06-30');
+    await usuario.type(screen.getByLabelText('Valor-alvo (R$)'), '1.234,50');
+    await escolherData(usuario, 'Prazo', PRAZO_FUTURO);
 
     // O stub responde por trecho de URL: o POST e o GET que recarrega a lista caem na mesma rota.
     const api = stubApi({
@@ -68,7 +75,7 @@ describe('GoalsPage', () => {
           id: '3',
           descricao: 'Viagem',
           valorAlvo: '1234.50',
-          prazo: '2999-06-30',
+          prazo: PRAZO_FUTURO,
           dados: [],
         },
       },
@@ -77,7 +84,7 @@ describe('GoalsPage', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Meta "Viagem" cadastrada.');
     const envio = api.chamadas.find((chamada) => chamada.method === 'POST')!;
-    expect(envio.body).toEqual({ descricao: 'Viagem', valorAlvo: '1234.50', prazo: '2999-06-30' });
+    expect(envio.body).toEqual({ descricao: 'Viagem', valorAlvo: '1234.50', prazo: PRAZO_FUTURO });
   });
 
   it('recusa no cadastro um prazo que já passou', async () => {
@@ -89,7 +96,7 @@ describe('GoalsPage', () => {
 
     await usuario.type(await screen.findByLabelText('Descrição'), 'Viagem');
     await usuario.type(screen.getByLabelText('Valor-alvo (R$)'), '100');
-    await usuario.type(screen.getByLabelText('Prazo'), '2020-01-01');
+    await escolherData(usuario, 'Prazo', PRAZO_VENCIDO);
     await usuario.click(screen.getByRole('button', { name: 'Cadastrar' }));
 
     expect(

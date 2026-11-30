@@ -3,11 +3,13 @@ import type { FormEvent } from 'react';
 
 import { ConfirmacaoAcao } from '../components/ui/ConfirmacaoAcao';
 import { EstadoVazio } from '../components/ui/EstadoVazio';
+import { SeletorData } from '../components/ui/SeletorData';
 import { hojeISO } from '../lib/data';
 import { formatarData, formatarMoeda } from '../lib/formato';
 import { ApiError, apiRequest } from '../lib/httpClient';
 import { podeEscrever } from '../lib/session';
 import { useTituloPagina } from '../lib/useTituloPagina';
+import { EXEMPLO_VALOR, normalizarValor, valorParaCampo, valorValido } from '../lib/valor';
 
 type GoalStatus = 'EM_ANDAMENTO' | 'PRAZO_ENCERRADO' | 'CONCLUIDA';
 
@@ -47,21 +49,16 @@ const VALORES_VAZIOS: FormValues = {
   prazo: '',
 };
 
-function normalizarValor(valor: string): string {
-  return valor.replace(',', '.').trim();
-}
-
 // Na edicao o prazo so e conferido quando muda: uma meta com prazo encerrado ainda pode ter a
 // descricao ou o valor-alvo corrigidos, e a API so valida o prazo que recebe.
 function validar(values: FormValues, original: Goal | null): FieldErrors {
   const erros: FieldErrors = {};
-  const valor = normalizarValor(values.valorAlvo);
 
   if (!values.descricao.trim()) {
     erros.descricao = 'Informe a descrição da meta.';
   }
 
-  if (!/^\d+(\.\d{1,2})?$/.test(valor) || Number(valor) <= 0) {
+  if (!valorValido(values.valorAlvo)) {
     erros.valorAlvo = 'Informe um valor-alvo maior que zero.';
   }
 
@@ -136,7 +133,11 @@ export function GoalsPage() {
 
   function iniciarEdicao(meta: Goal) {
     setEditando(meta);
-    setForm({ descricao: meta.descricao, valorAlvo: meta.valorAlvo, prazo: meta.prazo });
+    setForm({
+      descricao: meta.descricao,
+      valorAlvo: valorParaCampo(meta.valorAlvo),
+      prazo: meta.prazo,
+    });
     setErrosCampos({});
     setErroFormulario(null);
     setMensagem(null);
@@ -266,7 +267,7 @@ export function GoalsPage() {
                   inputMode="decimal"
                   value={form.valorAlvo}
                   onChange={(event) => alterar('valorAlvo', event.target.value)}
-                  placeholder="20000,00"
+                  placeholder={EXEMPLO_VALOR}
                   required
                   disabled={salvando}
                   aria-invalid={errosCampos.valorAlvo ? true : undefined}
@@ -274,19 +275,13 @@ export function GoalsPage() {
                 {errosCampos.valorAlvo && <small role="alert">{errosCampos.valorAlvo}</small>}
               </label>
 
-              <label>
-                Prazo
-                <input
-                  type="date"
-                  value={form.prazo}
-                  onChange={(event) => alterar('prazo', event.target.value)}
-                  min={hojeISO()}
-                  required
-                  disabled={salvando}
-                  aria-invalid={errosCampos.prazo ? true : undefined}
-                />
-                {errosCampos.prazo && <small role="alert">{errosCampos.prazo}</small>}
-              </label>
+              <SeletorData
+                rotulo="Prazo"
+                valor={form.prazo}
+                aoSelecionar={(data) => alterar('prazo', data)}
+                invalido={Boolean(errosCampos.prazo)}
+                mensagem={errosCampos.prazo && <small role="alert">{errosCampos.prazo}</small>}
+              />
 
               <div className="acoes metas__acoes">
                 <button type="submit" disabled={salvando}>

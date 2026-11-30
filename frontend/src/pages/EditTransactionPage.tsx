@@ -7,6 +7,7 @@ import { SeletorData } from '../components/ui/SeletorData';
 import { ApiError, apiRequest } from '../lib/httpClient';
 import { useTituloPagina } from '../lib/useTituloPagina';
 import { caminhoDaListagem } from '../lib/listagemLancamentos';
+import { EXEMPLO_VALOR, normalizarValor, valorParaCampo, valorValido } from '../lib/valor';
 
 type TransactionType = 'ENTRADA' | 'SAIDA';
 
@@ -32,20 +33,11 @@ interface FormValues {
 
 type FieldErrors = Partial<Record<keyof FormValues, string>>;
 
-function normalizarValor(valor: string): string {
-  return valor.replace(',', '.');
-}
-
-function validarValor(valor: string): boolean {
-  const numero = Number(normalizarValor(valor));
-  return Number.isFinite(numero) && numero > 0;
-}
-
 function validar(values: FormValues): FieldErrors {
   const erros: FieldErrors = {};
 
   if (!values.categoriaId) erros.categoriaId = 'Selecione uma categoria.';
-  if (!values.valor || !validarValor(values.valor)) {
+  if (!values.valor || !valorValido(values.valor)) {
     erros.valor = 'Informe um valor maior que zero.';
   }
   if (!values.data) erros.data = 'Informe a data do lançamento.';
@@ -82,7 +74,7 @@ export function EditTransactionPage() {
         setLancamento(dados);
         setValues({
           categoriaId: dados.category.id,
-          valor: dados.amount,
+          valor: valorParaCampo(dados.amount),
           data: dados.date.slice(0, 10),
           descricao: dados.description,
           parte: dados.type === 'ENTRADA' ? (dados.source ?? '') : (dados.recipient ?? ''),
@@ -222,6 +214,7 @@ export function EditTransactionPage() {
           <input
             type="text"
             inputMode="decimal"
+            placeholder={EXEMPLO_VALOR}
             value={values.valor}
             onChange={(event) => alterar('valor', event.target.value)}
             required
@@ -240,7 +233,9 @@ export function EditTransactionPage() {
         />
 
         <label>
-          {rotuloParte}
+          <span>
+            {rotuloParte} <span className="campo__opcional">(opcional)</span>
+          </span>
           <input
             type="text"
             value={values.parte}

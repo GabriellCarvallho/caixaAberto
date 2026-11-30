@@ -2,10 +2,13 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
+import { hojeISO } from '../lib/data';
+
 import { ApiError, apiRequest, apiUploadRequest } from '../lib/httpClient';
 import { CategorySelect } from './CategorySelect';
 import { ReceiptUploadField } from './ReceiptAttachment';
 import { SeletorData } from './ui/SeletorData';
+import { EXEMPLO_VALOR, normalizarValor, valorValido } from '../lib/valor';
 
 export type TransactionType = 'ENTRADA' | 'SAIDA';
 
@@ -21,6 +24,8 @@ interface ReceiptUploadResponse {
 interface TransactionFormProps {
   tipo: TransactionType;
   onCriado?: (lancamento: TransactionResponse) => void;
+  // Para onde o Cancelar ao lado do Salvar leva, como nos outros formularios.
+  cancelarPara?: string;
 }
 
 interface FieldErrors {
@@ -40,16 +45,6 @@ const ROTULOS: Record<TransactionType, { titulo: string; camposParte: string }> 
   SAIDA: { titulo: 'Registrar saída financeira', camposParte: 'Destinatário' },
 };
 
-function normalizarValor(valor: string): string {
-  return valor.replace(',', '.');
-}
-
-function validarValor(valor: string): boolean {
-  const numero = Number(normalizarValor(valor));
-
-  return Number.isFinite(numero) && numero > 0;
-}
-
 function validarCampos(
   categoriaId: string,
   valor: string,
@@ -62,7 +57,7 @@ function validarCampos(
     erros.categoriaId = 'Selecione uma categoria.';
   }
 
-  if (!valor || !validarValor(valor)) {
+  if (!valor || !valorValido(valor)) {
     erros.valor = 'Informe um valor maior que zero.';
   }
 
@@ -77,10 +72,11 @@ function validarCampos(
   return erros;
 }
 
-export function TransactionForm({ tipo, onCriado }: TransactionFormProps) {
+export function TransactionForm({ tipo, onCriado, cancelarPara }: TransactionFormProps) {
   const [categoriaId, setCategoriaId] = useState('');
   const [valor, setValor] = useState('');
-  const [data, setData] = useState('');
+  // A maioria dos lancamentos e registrada no dia em que acontece: a data ja vem com hoje.
+  const [data, setData] = useState(hojeISO);
   const [descricao, setDescricao] = useState('');
   const [parte, setParte] = useState('');
   const [comprovante, setComprovante] = useState<File | null>(null);
@@ -142,7 +138,7 @@ export function TransactionForm({ tipo, onCriado }: TransactionFormProps) {
 
       setCategoriaId('');
       setValor('');
-      setData('');
+      setData(hojeISO());
       setDescricao('');
       setParte('');
       setComprovante(null);
@@ -183,7 +179,7 @@ export function TransactionForm({ tipo, onCriado }: TransactionFormProps) {
         <input
           type="text"
           inputMode="decimal"
-          placeholder="0.00"
+          placeholder={EXEMPLO_VALOR}
           value={valor}
           onChange={(event) => {
             setValor(event.target.value);
@@ -206,8 +202,11 @@ export function TransactionForm({ tipo, onCriado }: TransactionFormProps) {
         }}
       />
 
+      {/* Os campos obrigatorios sao a regra; o unico que pode ficar vazio diz isso no rotulo. */}
       <label>
-        {rotulo.camposParte}
+        <span>
+          {rotulo.camposParte} <span className="campo__opcional">(opcional)</span>
+        </span>
         <input type="text" value={parte} onChange={(event) => setParte(event.target.value)} />
       </label>
 
@@ -244,9 +243,16 @@ export function TransactionForm({ tipo, onCriado }: TransactionFormProps) {
         </p>
       )}
 
-      <button type="submit" disabled={enviando}>
-        {enviando ? 'Salvando...' : 'Salvar lançamento'}
-      </button>
+      <div className="acoes">
+        <button type="submit" disabled={enviando}>
+          {enviando ? 'Salvando...' : 'Salvar lançamento'}
+        </button>
+        {cancelarPara && (
+          <Link className="acao" data-variante="secundario" to={cancelarPara}>
+            Cancelar
+          </Link>
+        )}
+      </div>
     </form>
   );
 }

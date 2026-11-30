@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
+import { lembrarBuscaDaListagem } from '../src/lib/listagemLancamentos';
 import { NewInflowPage } from '../src/pages/NewInflowPage';
 import { NewOutflowPage } from '../src/pages/NewOutflowPage';
 import { autenticar, stubApi } from './helpers/api';
@@ -54,9 +56,11 @@ describe('telas de registro de lançamento', () => {
     expect(screen.getAllByRole('heading')).toHaveLength(1);
   });
 
-  it('oferece a volta para a listagem', () => {
+  // A volta fica no Cancelar ao lado do Salvar e leva ao recorte que estava aberto na listagem.
+  it('o Cancelar volta para a listagem no recorte em que ela estava', () => {
     autenticar();
     stubApi(CATEGORIAS);
+    lembrarBuscaDaListagem('dataInicio=2026-11-01&dataFim=2026-11-30&pagina=2');
 
     render(
       <MemoryRouter>
@@ -64,9 +68,39 @@ describe('telas de registro de lançamento', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('link', { name: 'Voltar para a listagem' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute(
       'href',
-      '/lancamentos',
+      '/lancamentos?dataInicio=2026-11-01&dataFim=2026-11-30&pagina=2',
+    );
+    expect(screen.queryByRole('link', { name: /Registrar outra/ })).not.toBeInTheDocument();
+  });
+
+  // O formulario se limpa sozinho para o proximo registro; a mensagem leva ao que foi salvo.
+  it('depois de salvar oferece o lançamento criado', async () => {
+    autenticar();
+    stubApi({
+      ...CATEGORIAS,
+      '/transactions': { status: 201, body: { id: '42', type: 'ENTRADA' } },
+    });
+    const usuario = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <NewInflowPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('option', { name: /Mensalidade/ });
+    await usuario.selectOptions(screen.getByLabelText(/Categoria/), '1');
+    await usuario.type(screen.getByLabelText(/Valor/), '80,00');
+    await usuario.type(screen.getByLabelText(/Descrição/), 'Mensalidade');
+    await usuario.click(screen.getByRole('button', { name: 'Salvar lançamento' }));
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('Entrada registrada com sucesso.');
+    expect(within(status).getByRole('link', { name: 'Ver lançamento' })).toHaveAttribute(
+      'href',
+      '/lancamentos/42',
     );
   });
 });
