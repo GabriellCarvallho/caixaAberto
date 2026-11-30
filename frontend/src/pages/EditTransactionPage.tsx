@@ -6,6 +6,7 @@ import { CategorySelect } from '../components/CategorySelect';
 import { SeletorData } from '../components/ui/SeletorData';
 import { ApiError, apiRequest } from '../lib/httpClient';
 import { useTituloPagina } from '../lib/useTituloPagina';
+import { caminhoDaListagem } from '../lib/listagemLancamentos';
 
 type TransactionType = 'ENTRADA' | 'SAIDA';
 
@@ -109,7 +110,7 @@ export function EditTransactionPage() {
       <main>
         <p role="alert">Lançamento não encontrado.</p>
         <p>
-          <Link to="/lancamentos">Voltar para a listagem</Link>
+          <Link to={caminhoDaListagem()}>Voltar para a listagem</Link>
         </p>
       </main>
     );

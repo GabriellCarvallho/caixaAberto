@@ -33,9 +33,10 @@ describe('PublicLinkManagementPage', () => {
 
     await screen.findByLabelText(/Endereço público/);
 
+    // Um botao so alterna o estado e mostra a acao possivel agora.
     expect(screen.getByRole('button', { name: 'Desativar' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Copiar' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Ativar' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Ativar' })).not.toBeInTheDocument();
   });
 
   it('trata organização ainda sem link', async () => {
@@ -46,7 +47,7 @@ describe('PublicLinkManagementPage', () => {
 
     expect(await screen.findByRole('button', { name: 'Gerar link público' })).toBeEnabled();
     expect(screen.queryByLabelText(/Endereço público/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Desativar' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Desativar' })).not.toBeInTheDocument();
   });
 
   it('gera o link quando ainda não existe e passa a exibi-lo', async () => {
@@ -110,5 +111,51 @@ describe('PublicLinkManagementPage', () => {
     render(<PublicLinkManagementPage />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Erro interno do servidor');
+  });
+  // Gerar outro link derruba o endereco ja divulgado, entao passa por confirmacao.
+  it('pede confirmação antes de trocar um link existente', async () => {
+    autenticar();
+    const api = stubApi({
+      '/organizacoes/atual/link-publico': { body: { token: 'token-vigente', ativo: true } },
+    });
+    const usuario = userEvent.setup();
+
+    render(<PublicLinkManagementPage />);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar novo link' }));
+
+    expect(screen.getByRole('group', { name: 'Gerar um novo link público?' })).toHaveTextContent(
+      'para de funcionar na hora',
+    );
+
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(api.chamadas.filter((chamada) => chamada.method === 'POST')).toHaveLength(0);
+    expect(screen.getByLabelText(/Endereço público/)).toHaveValue(
+      `${window.location.origin}/transparencia/token-vigente`,
+    );
+  });
+
+  it('troca o link depois da confirmação', async () => {
+    autenticar();
+    stubApi({
+      '/organizacoes/atual/link-publico': { body: { token: 'token-vigente', ativo: true } },
+    });
+    const usuario = userEvent.setup();
+
+    render(<PublicLinkManagementPage />);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar novo link' }));
+
+    stubApi({
+      '/organizacoes/atual/link-publico': { body: { token: 'token-novo', ativo: true } },
+    });
+
+    await usuario.click(screen.getByRole('button', { name: 'Gerar novo link' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Link público gerado e ativado.');
+    expect(screen.getByLabelText(/Endereço público/)).toHaveValue(
+      `${window.location.origin}/transparencia/token-novo`,
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -218,11 +218,14 @@ describe('CategoriesPage', () => {
     await screen.findByText('Alimentação');
 
     await usuario.click(screen.getAllByRole('button', { name: 'Excluir' })[0]!);
-    expect(screen.getByText('Confirmar exclusão?')).toBeInTheDocument();
+    const confirmacao = screen.getByRole('group', { name: 'Excluir a categoria Alimentação?' });
+    // A confirmacao explica o que acontece com os lancamentos que ja usam a categoria.
+    expect(confirmacao).toHaveTextContent('continuam com o nome dela');
+    expect(within(confirmacao).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
 
     const api = stubApi({ '/categorias/10': { status: 204 } });
 
-    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await usuario.click(within(confirmacao).getByRole('button', { name: 'Excluir' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Categoria "Alimentação" excluída.',
@@ -262,7 +265,11 @@ describe('CategoriesPage', () => {
       '/categorias/10': { status: 404, body: { erro: 'Categoria não encontrada' } },
     });
 
-    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await usuario.click(
+      within(screen.getByRole('group', { name: /Excluir a categoria/ })).getByRole('button', {
+        name: 'Excluir',
+      }),
+    );
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Categoria não encontrada');
   });

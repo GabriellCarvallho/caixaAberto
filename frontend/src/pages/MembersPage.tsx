@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
+import { ConfirmacaoAcao } from '../components/ui/ConfirmacaoAcao';
 import { EstadoVazio } from '../components/ui/EstadoVazio';
 import { TabelaEsqueleto } from '../components/ui/TabelaEsqueleto';
 import { TabelaRolavel } from '../components/ui/TabelaRolavel';
@@ -57,6 +58,18 @@ const LIMITE_BUSCA = 150;
 
 const PAPEIS: Papel[] = ['CONSULTOR', 'TESOUREIRO'];
 
+// Toda acao sobre um membro passa por uma confirmacao na propria linha. Trocar o papel tambem:
+// um clique errado no select dava a um consultor o poder de tesoureiro na hora.
+type Confirmacao =
+  | { tipo: 'papel'; membroId: string; papel: Papel }
+  | { tipo: 'inativar' | 'desvincular'; membroId: string };
+
+const CONSEQUENCIA_DO_PAPEL: Record<Papel, string> = {
+  TESOUREIRO:
+    'Tesoureiro registra e corrige lançamentos e administra membros, categorias, metas e dados da organização.',
+  CONSULTOR: 'Consultor só consulta lançamentos, extrato e metas, sem registrar nem alterar nada.',
+};
+
 export function MembersPage() {
   useTituloPagina('Membros');
 
@@ -73,9 +86,8 @@ export function MembersPage() {
   const [vinculando, setVinculando] = useState(false);
   const [erroVinculo, setErroVinculo] = useState<string | null>(null);
 
-  const [alterandoId, setAlterandoId] = useState<string | null>(null);
-  const [inativandoId, setInativandoId] = useState<string | null>(null);
-  const [desvinculandoId, setDesvinculandoId] = useState<string | null>(null);
+  const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
+  const [processando, setProcessando] = useState(false);
 
   const [busca, setBusca] = useState('');
   const [resultadoBusca, setResultadoBusca] = useState<ResultadoBusca | null>(null);
@@ -184,7 +196,7 @@ export function MembersPage() {
       });
 
       setMembros((atual) => [...atual, novoMembro]);
-      setMensagem(`${novoMembro.usuario.nome} foi vinculado à organização.`);
+      setMensagem(`${novoMembro.usuario.nome} agora faz parte da organização.`);
       setEmail('');
       // Um membro novo some da tela se uma busca antiga continuar filtrando a lista.
       limparBusca();
@@ -197,40 +209,38 @@ export function MembersPage() {
     }
   }
 
-  async function handleAlterarPapel(membro: Member, papel: Papel) {
-    if (papel === membro.papel) return;
+  function escolherPapel(membro: Member, papel: Papel) {
+    setConfirmacao(papel === membro.papel ? null : { tipo: 'papel', membroId: membro.id, papel });
+  }
 
-    setAlterandoId(membro.id);
+  async function executar(acao: () => Promise<string>, falha: string) {
+    setProcessando(true);
     setErro(null);
     setMensagem(null);
 
     try {
+      setMensagem(await acao());
+      setConfirmacao(null);
+    } catch (error) {
+      setErro(error instanceof ApiError ? error.message : falha);
+    } finally {
+      setProcessando(false);
+    }
+  }
+
+  function alterarPapel(membro: Member, papel: Papel) {
+    return executar(async () => {
       const atualizado = await apiRequest<Member>(`/membros/${membro.id}/papel`, {
         method: 'PUT',
         body: { papel },
       });
-
       setMembros((atual) => atual.map((item) => (item.id === membro.id ? atualizado : item)));
-      setMensagem(`Papel de ${atualizado.usuario.nome} alterado para ${rotuloPapel(papel)}.`);
-    } catch (error) {
-      setErro(error instanceof ApiError ? error.message : 'Não foi possível alterar o papel');
-    } finally {
-      setAlterandoId(null);
-    }
+      return `Papel de ${atualizado.usuario.nome} alterado para ${rotuloPapel(papel)}.`;
+    }, 'Não foi possível alterar o papel');
   }
 
-  async function handleInativar(membro: Member) {
-    const confirmado = window.confirm(
-      `Inativar a conta de ${membro.usuario.nome}? O vínculo e os lançamentos históricos serão preservados.`,
-    );
-
-    if (!confirmado) return;
-
-    setInativandoId(membro.usuario.id);
-    setErro(null);
-    setMensagem(null);
-
-    try {
+  function inativar(membro: Member) {
+    return executar(async () => {
       await apiRequest(`/users/${membro.usuario.id}`, { method: 'DELETE' });
       setMembros((atual) =>
         atual.map((item) =>
@@ -239,40 +249,67 @@ export function MembersPage() {
             : item,
         ),
       );
-      setMensagem(
-        `${membro.usuario.nome} foi inativado. O vínculo e os lançamentos históricos foram preservados.`,
-      );
-    } catch (error) {
-      setErro(error instanceof ApiError ? error.message : 'Não foi possível inativar o usuário');
-    } finally {
-      setInativandoId(null);
-    }
+      return `A conta de ${membro.usuario.nome} foi inativada. O vínculo e os lançamentos históricos foram preservados.`;
+    }, 'Não foi possível inativar o usuário');
   }
 
   // US11: desvincular tira a pessoa desta organizacao e preserva a conta e os lancamentos.
   // A API usa o id do vinculo (membro.id), nao o do usuario.
-  async function handleDesvincular(membro: Member) {
-    const confirmado = window.confirm(
-      `Desvincular ${membro.usuario.nome} da organização? A pessoa perde o acesso a ela, mas a conta e os lançamentos registrados continuam.`,
-    );
-
-    if (!confirmado) return;
-
-    setDesvinculandoId(membro.id);
-    setErro(null);
-    setMensagem(null);
-
-    try {
+  function desvincular(membro: Member) {
+    return executar(async () => {
       await apiRequest(`/membros/${membro.id}`, { method: 'DELETE' });
       setMembros((atual) => atual.filter((item) => item.id !== membro.id));
-      setMensagem(
-        `${membro.usuario.nome} não faz mais parte da organização. Os lançamentos registrados continuam no extrato.`,
+      return `${membro.usuario.nome} não faz mais parte da organização. Os lançamentos registrados continuam no extrato.`;
+    }, 'Não foi possível desvincular o membro');
+  }
+
+  function renderConfirmacao(membro: Member, pendente: Confirmacao) {
+    const nome = membro.usuario.nome;
+    const comum = {
+      processando,
+      aoCancelar: () => setConfirmacao(null),
+    };
+
+    if (pendente.tipo === 'papel') {
+      const rotulo = rotuloPapel(pendente.papel).toLowerCase();
+
+      return (
+        <ConfirmacaoAcao
+          {...comum}
+          pergunta={`Tornar ${nome} ${rotulo}?`}
+          consequencia={CONSEQUENCIA_DO_PAPEL[pendente.papel]}
+          rotuloConfirmar={`Tornar ${rotulo}`}
+          rotuloProcessando="Alterando..."
+          aoConfirmar={() => void alterarPapel(membro, pendente.papel)}
+        />
       );
-    } catch (error) {
-      setErro(error instanceof ApiError ? error.message : 'Não foi possível desvincular o membro');
-    } finally {
-      setDesvinculandoId(null);
     }
+
+    if (pendente.tipo === 'inativar') {
+      return (
+        <ConfirmacaoAcao
+          {...comum}
+          perigo
+          pergunta={`Inativar a conta de ${nome}?`}
+          consequencia="A pessoa deixa de entrar no Caixa Aberto. Ela continua na lista como conta inativa, e o vínculo e os lançamentos são preservados."
+          rotuloConfirmar="Inativar conta"
+          rotuloProcessando="Inativando..."
+          aoConfirmar={() => void inativar(membro)}
+        />
+      );
+    }
+
+    return (
+      <ConfirmacaoAcao
+        {...comum}
+        perigo
+        pergunta={`Desvincular ${nome} desta organização?`}
+        consequencia="A pessoa perde o acesso só a esta organização. A conta continua ativa e os lançamentos registrados permanecem no extrato."
+        rotuloConfirmar="Desvincular"
+        rotuloProcessando="Desvinculando..."
+        aoConfirmar={() => void desvincular(membro)}
+      />
+    );
   }
 
   function handleBusca(valor: string) {
@@ -367,6 +404,15 @@ export function MembersPage() {
         </fieldset>
       )}
 
+      {/* Inativar e desvincular tiram o acesso de jeitos diferentes, e os dois botoes ficam lado a
+          lado. A legenda diz a diferenca antes do clique, e a confirmacao repete. */}
+      {escrita && (
+        <p className="membros__legenda">
+          <strong>Desvincular</strong> tira a pessoa só desta organização.{' '}
+          <strong>Inativar conta</strong> bloqueia o acesso dela ao Caixa Aberto inteiro.
+        </p>
+      )}
+
       {mensagem && <p role="status">{mensagem}</p>}
       {erro && <p role="alert">{erro}</p>}
 
@@ -400,6 +446,7 @@ export function MembersPage() {
                 {membrosVisiveis.map((membro) => {
                   // O proprio papel e dado por outro tesoureiro; a API recusa a troca.
                   const ehVoce = membro.id === meuVinculoId;
+                  const pendente = confirmacao?.membroId === membro.id ? confirmacao : null;
 
                   return (
                     <tr key={membro.id}>
@@ -416,11 +463,9 @@ export function MembersPage() {
                       <td data-coluna="texto" data-campo="papel">
                         {escrita && !ehVoce ? (
                           <select
-                            value={membro.papel}
-                            disabled={alterandoId === membro.id}
-                            onChange={(event) =>
-                              handleAlterarPapel(membro, event.target.value as Papel)
-                            }
+                            value={pendente?.tipo === 'papel' ? pendente.papel : membro.papel}
+                            disabled={processando && pendente !== null}
+                            onChange={(event) => escolherPapel(membro, event.target.value as Papel)}
                             aria-label={`Papel de ${membro.usuario.nome}`}
                           >
                             {PAPEIS.map((papel) => (
@@ -443,35 +488,41 @@ export function MembersPage() {
                       </td>
                       {escrita && (
                         <td data-coluna="acao" data-campo="acoes" data-rotulo="Ações">
-                          <div className="acoes">
-                            <Link
-                              className="acao"
-                              data-variante="secundario"
-                              to={`/organizacao/membros/${membro.usuario.id}/editar`}
-                            >
-                              Editar
-                            </Link>
-                            {!ehVoce && membro.usuario.ativo && (
-                              <button
-                                type="button"
-                                data-variante="perigo"
-                                onClick={() => void handleInativar(membro)}
-                                disabled={inativandoId === membro.usuario.id}
+                          {pendente ? (
+                            renderConfirmacao(membro, pendente)
+                          ) : (
+                            <div className="acoes">
+                              <Link
+                                className="acao"
+                                data-variante="secundario"
+                                to={`/organizacao/membros/${membro.usuario.id}/editar`}
                               >
-                                {inativandoId === membro.usuario.id ? 'Inativando...' : 'Inativar'}
-                              </button>
-                            )}
-                            {!ehVoce && (
-                              <button
-                                type="button"
-                                data-variante="perigo"
-                                onClick={() => void handleDesvincular(membro)}
-                                disabled={desvinculandoId === membro.id}
-                              >
-                                {desvinculandoId === membro.id ? 'Desvinculando...' : 'Desvincular'}
-                              </button>
-                            )}
-                          </div>
+                                Editar
+                              </Link>
+                              {!ehVoce && membro.usuario.ativo && (
+                                <button
+                                  type="button"
+                                  data-variante="perigo"
+                                  onClick={() =>
+                                    setConfirmacao({ tipo: 'inativar', membroId: membro.id })
+                                  }
+                                >
+                                  Inativar conta
+                                </button>
+                              )}
+                              {!ehVoce && (
+                                <button
+                                  type="button"
+                                  data-variante="perigo"
+                                  onClick={() =>
+                                    setConfirmacao({ tipo: 'desvincular', membroId: membro.id })
+                                  }
+                                >
+                                  Desvincular
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </td>
                       )}
                     </tr>
