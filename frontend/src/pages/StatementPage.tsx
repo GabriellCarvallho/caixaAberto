@@ -86,10 +86,14 @@ function variacao(atual: string, anterior: string, mesAnterior: string): string 
     return '';
   }
 
+  // A linha compara com o mes anterior. Dita sozinha, "Sem movimento em outubro" debaixo do numero
+  // de novembro parecia dizer que o periodo escolhido era outubro.
   if (valorAnterior === 0) {
+    const nome = formatarNomeDoMes(mesAnterior);
+
     return valorAtual === 0
-      ? `Sem movimento em ${formatarNomeDoMes(mesAnterior)}`
-      : `Nada registrado em ${formatarNomeDoMes(mesAnterior)}`;
+      ? `Igual a ${nome}, que também não teve movimento`
+      : `Sem comparação: ${nome} não teve movimento`;
   }
 
   const percentual = ((valorAtual - valorAnterior) / Math.abs(valorAnterior)) * 100;

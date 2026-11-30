@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { ExclusaoOrganizacao } from '../components/ExclusaoOrganizacao';
+import { SeletorData } from '../components/ui/SeletorData';
 import { ApiError, apiRequest } from '../lib/httpClient';
 import type { OrganizacaoResponse } from '../lib/organizacoes';
 import { useOrganizationContext } from '../contexts/useOrganizacao';
@@ -185,29 +186,23 @@ export function OrganizationFormPage({ modo }: OrganizationFormPageProps) {
         </label>
 
         <div className="formulario-coluna formulario-coluna--duas-colunas">
-          <label>
-            Início da gestão
-            <input
-              type="date"
-              value={values.inicioGestao}
-              onChange={(event) => alterar('inicioGestao', event.target.value)}
-              required
-              aria-invalid={errosCampos.inicioGestao ? true : undefined}
-            />
-            {errosCampos.inicioGestao && <small role="alert">{errosCampos.inicioGestao}</small>}
-          </label>
+          <SeletorData
+            rotulo="Início da gestão"
+            valor={values.inicioGestao}
+            aoSelecionar={(data) => alterar('inicioGestao', data)}
+            invalido={Boolean(errosCampos.inicioGestao)}
+            mensagem={
+              errosCampos.inicioGestao && <small role="alert">{errosCampos.inicioGestao}</small>
+            }
+          />
 
-          <label>
-            Fim da gestão
-            <input
-              type="date"
-              value={values.fimGestao}
-              onChange={(event) => alterar('fimGestao', event.target.value)}
-              required
-              aria-invalid={errosCampos.fimGestao ? true : undefined}
-            />
-            {errosCampos.fimGestao && <small role="alert">{errosCampos.fimGestao}</small>}
-          </label>
+          <SeletorData
+            rotulo="Fim da gestão"
+            valor={values.fimGestao}
+            aoSelecionar={(data) => alterar('fimGestao', data)}
+            invalido={Boolean(errosCampos.fimGestao)}
+            mensagem={errosCampos.fimGestao && <small role="alert">{errosCampos.fimGestao}</small>}
+          />
         </div>
 
         {erro && <p role="alert">{erro}</p>}

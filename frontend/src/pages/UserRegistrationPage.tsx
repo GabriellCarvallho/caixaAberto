@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -51,6 +51,7 @@ function validar(values: FormValues): FieldErrors {
 
 export function UserRegistrationPage() {
   useTituloPagina('Cadastrar usuário');
+  const dicaSenhaId = useId();
 
   const [values, setValues] = useState<FormValues>(VALORES_VAZIOS);
   const [errosCampos, setErrosCampos] = useState<FieldErrors>({});
@@ -153,9 +154,13 @@ export function UserRegistrationPage() {
             autoComplete="new-password"
             disabled={salvando}
             aria-invalid={errosCampos.senha ? true : undefined}
+            aria-describedby={errosCampos.senha ? undefined : dicaSenhaId}
           />
           {errosCampos.senha && <small role="alert">{errosCampos.senha}</small>}
         </label>
+        {/* A regra aparece antes do erro, e nao so depois dele. Fica fora do label para nao
+            entrar no nome do campo. */}
+        {!errosCampos.senha && <small id={dicaSenhaId}>Mínimo de 8 caracteres.</small>}
 
         <label>
           Confirmar senha
@@ -189,14 +194,15 @@ export function UserRegistrationPage() {
         {erro && <p role="alert">{erro}</p>}
         {mensagem && <p role="status">{mensagem}</p>}
 
-        <button type="submit" disabled={salvando}>
-          {salvando ? 'Cadastrando...' : 'Cadastrar usuário'}
-        </button>
+        <div className="acoes">
+          <button type="submit" disabled={salvando}>
+            {salvando ? 'Cadastrando...' : 'Cadastrar usuário'}
+          </button>
+          <Link className="acao" data-variante="secundario" to="/organizacao/membros">
+            Cancelar
+          </Link>
+        </div>
       </form>
-
-      <p>
-        <Link to="/organizacao/membros">Voltar para membros</Link>
-      </p>
     </main>
   );
 }

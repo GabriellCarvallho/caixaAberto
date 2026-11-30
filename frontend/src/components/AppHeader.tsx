@@ -73,7 +73,7 @@ export function AppFooter() {
   return (
     <footer className="rodape">
       <span>Caixa Aberto</span>
-      <span>Datas e horários em America/Fortaleza</span>
+      <span>Datas e horas no horário de Brasília (UTC−3)</span>
     </footer>
   );
 }

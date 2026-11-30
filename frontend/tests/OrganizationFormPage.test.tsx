@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { OrganizationProvider } from '../src/contexts/OrganizationContext';
 import { OrganizationFormPage } from '../src/pages/OrganizationFormPage';
 import { autenticar, stubApi } from './helpers/api';
+import { escolherData } from './helpers/campos';
 
 const ORGANIZACAO = {
   id: '1',
@@ -39,10 +40,14 @@ function renderizar(endereco: '/organizacao/nova' | '/organizacao/editar') {
   );
 }
 
-// O campo de data da gestao e um input date: o valor muda direto, no formato YYYY-MM-DD.
-function informarPeriodo(inicio: string, fim: string) {
-  fireEvent.change(screen.getByLabelText('Início da gestão'), { target: { value: inicio } });
-  fireEvent.change(screen.getByLabelText('Fim da gestão'), { target: { value: fim } });
+// As datas da gestao usam o mesmo seletor do resto do sistema: o teste escolhe no painel.
+async function informarPeriodo(
+  usuario: ReturnType<typeof userEvent.setup>,
+  inicio: string,
+  fim: string,
+) {
+  await escolherData(usuario, 'Início da gestão', inicio);
+  await escolherData(usuario, 'Fim da gestão', fim);
 }
 
 describe('OrganizationFormPage', () => {
@@ -58,7 +63,7 @@ describe('OrganizationFormPage', () => {
 
     await usuario.type(screen.getByLabelText('Nome'), 'Atlética TSI');
     await usuario.type(screen.getByLabelText('Descrição'), 'Atlética do curso');
-    informarPeriodo('2026-09-01', '2027-08-31');
+    await informarPeriodo(usuario, '2026-09-01', '2027-08-31');
     await usuario.click(screen.getByRole('button', { name: 'Criar organização' }));
 
     expect(await screen.findByRole('heading', { name: 'Lançamentos' })).toBeInTheDocument();
@@ -104,7 +109,7 @@ describe('OrganizationFormPage', () => {
 
     await usuario.type(screen.getByLabelText('Nome'), 'Atlética TSI');
     await usuario.type(screen.getByLabelText('Descrição'), 'Atlética do curso');
-    informarPeriodo('2026-09-01', '2026-08-31');
+    await informarPeriodo(usuario, '2026-09-01', '2026-08-31');
     await usuario.click(screen.getByRole('button', { name: 'Criar organização' }));
 
     expect(
@@ -139,11 +144,11 @@ describe('OrganizationFormPage', () => {
     renderizar('/organizacao/editar');
 
     const nome = await screen.findByDisplayValue('Comissão de Formatura');
-    expect(screen.getByLabelText('Fim da gestão')).toHaveValue('2026-12-31');
+    expect(screen.getByLabelText('Fim da gestão')).toHaveTextContent('31/12/2026');
 
     await usuario.clear(nome);
     await usuario.type(nome, 'Comissão de Formatura 2026');
-    informarPeriodo('2026-02-01', '2027-01-31');
+    await informarPeriodo(usuario, '2026-02-01', '2027-01-31');
     await usuario.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     expect(await screen.findByRole('heading', { name: 'Lançamentos' })).toBeInTheDocument();

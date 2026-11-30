@@ -204,7 +204,9 @@ export function CategoriesPage() {
               </label>
 
               <label>
-                Descrição
+                <span>
+                  Descrição <span className="campo__opcional">(opcional)</span>
+                </span>
                 <input
                   type="text"
                   value={descricao}

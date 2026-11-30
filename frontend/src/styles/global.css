@@ -219,6 +219,12 @@ a:hover {
 }
 
 /* Diferenca entre desvincular e inativar a conta, antes da tabela de membros. */
+/* Marca o campo que pode ficar vazio; obrigatorio e a regra e dispensa marca. */
+.campo__opcional {
+  font-weight: 400;
+  color: var(--color-ink-soft);
+}
+
 .membros__legenda {
   font-size: 0.8125rem;
 }
@@ -1111,7 +1117,9 @@ td[data-coluna='acao'] {
 }
 
 @media (max-width: 640px) {
-  .metas__formulario {
+  /* Mais especifico que .filtros__campos:has(.campo-popover), que poria o prazo em duas
+     colunas: o cadastro de meta continua com um campo por linha. */
+  .filtros__campos.metas__formulario {
     grid-template-columns: minmax(0, 1fr);
   }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -16,6 +16,7 @@ function tamanhoEmBytes(value: string): number {
 
 export function ResetPasswordPage() {
   useTituloPagina('Criar nova senha');
+  const dicaSenhaId = useId();
 
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token')?.trim() ?? '';
@@ -107,8 +108,11 @@ export function ResetPasswordPage() {
                 disabled={enviando}
                 autoComplete="new-password"
                 aria-invalid={erro ? true : undefined}
+                aria-describedby={dicaSenhaId}
               />
             </label>
+            {/* Fora do label, para a dica nao entrar no nome do campo. */}
+            <small id={dicaSenhaId}>Mínimo de 8 caracteres.</small>
 
             <label>
               Confirmar nova senha

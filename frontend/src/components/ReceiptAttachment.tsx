@@ -221,7 +221,7 @@ export function ReceiptUploadField({
         )}
       </div>
 
-      <small>Imagem ou PDF de até 5 MB.</small>
+      <small>Opcional. Imagem ou PDF de até 5 MB.</small>
       {error && <small role="alert">{error}</small>}
       {file && urlPrevia && (
         <ReceiptPreview

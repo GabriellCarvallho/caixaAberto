@@ -159,7 +159,7 @@ export function PublicTransparencyPage() {
 
         <form>
           <fieldset className="filtros">
-            <legend>Competência</legend>
+            <legend>Mês</legend>
 
             <div className="filtros__campos">
               <SeletorMes valor={mes} aoSelecionar={handleMesChange} />
@@ -193,7 +193,7 @@ export function PublicTransparencyPage() {
         {dados.byCategory.length === 0 ? (
           <EstadoVazio
             titulo="Sem movimentações neste mês"
-            descricao="Nenhuma entrada ou saída foi registrada na competência selecionada. Escolha outro mês para ver o histórico."
+            descricao="Nenhuma entrada ou saída foi registrada no mês selecionado. Escolha outro mês para ver o histórico."
           />
         ) : (
           <>

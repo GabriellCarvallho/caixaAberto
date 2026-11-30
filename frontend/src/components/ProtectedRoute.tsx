@@ -86,8 +86,11 @@ function ProtectedArea() {
 }
 
 export function ProtectedRoute() {
+  const location = useLocation();
+
+  // Quem chega por um link (ou teve a sessao expirada) volta para onde ia depois de entrar.
   if (!isAuthenticated()) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ de: location.pathname + location.search }} />;
   }
 
   return (

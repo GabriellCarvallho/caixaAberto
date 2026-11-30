@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { TransactionForm } from '../components/TransactionForm';
+import { caminhoDaListagem } from '../lib/listagemLancamentos';
 import { useTituloPagina } from '../lib/useTituloPagina';
 
 export function NewInflowPage() {
   useTituloPagina('Registrar entrada');
 
-  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [criadoId, setCriadoId] = useState<string | null>(null);
 
   return (
     <main>
@@ -18,23 +19,21 @@ export function NewInflowPage() {
             Todo valor que entra no caixa, com comprovante sempre que houver.
           </p>
         </div>
-        <div className="acoes">
-          <Link className="acao" data-variante="secundario" to="/lancamentos">
-            Voltar para a listagem
-          </Link>
-        </div>
       </div>
 
       <TransactionForm
         tipo="ENTRADA"
-        onCriado={() => setMensagem('Entrada registrada com sucesso.')}
+        onCriado={(lancamento) => setCriadoId(lancamento.id)}
+        cancelarPara={caminhoDaListagem()}
       />
 
-      {mensagem && <p role="status">{mensagem}</p>}
-
-      <p>
-        <Link to="/lancamentos/entrada">Registrar outra entrada</Link>
-      </p>
+      {/* O formulario ja se limpa para o proximo registro; a mensagem leva ao que foi salvo. */}
+      {criadoId && (
+        <p role="status">
+          Entrada registrada com sucesso.{' '}
+          <Link to={`/lancamentos/${criadoId}`}>Ver lançamento</Link>
+        </p>
+      )}
     </main>
   );
 }

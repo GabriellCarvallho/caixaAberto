@@ -165,8 +165,8 @@ describe('StatementPage', () => {
 
     const regiao = await totais();
 
-    expect(regiao).toHaveTextContent(/Nada registrado em agosto/);
-    expect(regiao).toHaveTextContent(/Sem movimento em agosto/);
+    expect(regiao).toHaveTextContent(/Sem comparação: agosto não teve movimento/);
+    expect(regiao).toHaveTextContent(/Igual a agosto, que também não teve movimento/);
   });
 
   // US30: a barra de cada categoria e a parte dela no total do proprio tipo.
