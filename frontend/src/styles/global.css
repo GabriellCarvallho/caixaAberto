@@ -1105,7 +1105,8 @@ td[data-coluna='acao'] {
   white-space: nowrap;
 }
 
-.meta-card > .acoes {
+.meta-card > .acoes,
+.meta-card > .confirmacao {
   margin-top: var(--space-3);
 }
 

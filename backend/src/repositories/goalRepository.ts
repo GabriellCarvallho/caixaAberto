@@ -54,6 +54,13 @@ export async function updateGoal(
   });
 }
 
+// A meta nao tem lancamento ligado a ela (o progresso sai das entradas do periodo), entao a
+// exclusao e fisica. O filtro pela organizacao impede apagar meta de outro grupo.
+export async function deleteGoal(id: bigint, organizationId: bigint): Promise<boolean> {
+  const { count } = await prisma.goal.deleteMany({ where: { id, organizationId } });
+  return count === 1;
+}
+
 // Soma das entradas ativas da organização no intervalo. Estornos e saídas não contam.
 export async function sumValidIncome(
   organizationId: bigint,
