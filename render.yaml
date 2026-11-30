@@ -48,6 +48,11 @@ services:
       # A URL do site estatico, com https e sem barra no final.
       - key: CORS_ORIGIN
         sync: false
+      # Envio do link de redefinicao de senha pela API do Brevo. Sem as duas, o link vai para o log.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_REMETENTE
+        sync: false
 
   - type: web
     name: caixa-aberto-web
