@@ -511,9 +511,11 @@ export function MembersPage() {
                                 </button>
                               )}
                               {!ehVoce && (
+                                // So inativar fica vermelho: desvincular tira a pessoa so desta
+                                // organizacao e se desfaz cadastrando o vinculo de novo.
                                 <button
                                   type="button"
-                                  data-variante="perigo"
+                                  data-variante="secundario"
                                   onClick={() =>
                                     setConfirmacao({ tipo: 'desvincular', membroId: membro.id })
                                   }

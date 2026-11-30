@@ -24,7 +24,7 @@ export function SeletorMes({ rotulo = 'Mês', valor, aoSelecionar }: SeletorMesP
     <CampoPopover
       rotulo={rotulo}
       texto={formatarMesCurto(valor)}
-      rotuloDoPainel="Escolher competência"
+      rotuloDoPainel={`Escolher ${rotulo.toLowerCase()}`}
     >
       <PainelDeMeses valor={valor} aoSelecionar={aoSelecionar} />
     </CampoPopover>

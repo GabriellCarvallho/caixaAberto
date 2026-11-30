@@ -530,7 +530,15 @@ describe('MembersPage', () => {
 
     renderizar();
 
-    await usuario.click(await screen.findByRole('button', { name: 'Desvincular' }));
+    const desvincular = await screen.findByRole('button', { name: 'Desvincular' });
+    // Os dois botoes lado a lado nao tem o mesmo peso: so inativar a conta e vermelho.
+    expect(desvincular).toHaveAttribute('data-variante', 'secundario');
+    expect(screen.getByRole('button', { name: 'Inativar conta' })).toHaveAttribute(
+      'data-variante',
+      'perigo',
+    );
+
+    await usuario.click(desvincular);
     await usuario.click(screen.getByRole('button', { name: 'Cancelar' }));
 
     expect(api.chamadasPara('/membros/12')).toHaveLength(0);

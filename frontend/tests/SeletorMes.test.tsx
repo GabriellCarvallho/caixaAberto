@@ -26,7 +26,7 @@ function Hospedeiro({
 }
 
 function painel() {
-  return screen.getByRole('dialog', { name: 'Escolher competência' });
+  return screen.getByRole('dialog', { name: 'Escolher mês' });
 }
 
 // O campo nasceu de um defeito: no Safari o input[type="month"] vira texto livre,
