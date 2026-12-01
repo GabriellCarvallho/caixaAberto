@@ -150,8 +150,10 @@ Sucesso `202`, sempre com a mesma mensagem, exista o e-mail ou não:
 
 E-mail desconhecido e conta inativa não geram link, mas recebem a mesma resposta, para a tela não
 revelar quais e-mails têm conta. O link tem o formato `{CORS_ORIGIN}/redefinir-senha?token=...`,
-vale por 60 minutos e por um uso. Um pedido novo invalida o link anterior. Por enquanto o link é
-registrado no log do servidor, sem envio de e-mail (ver `docs/DECISIONS.md`).
+vale por 60 minutos e por um uso. Um pedido novo invalida o link anterior. O link vai por e-mail,
+pela API do Brevo, quando `BREVO_API_KEY` e `EMAIL_REMETENTE` estão configuradas. Sem elas, ele é
+registrado no log do servidor. Falha no envio não muda a resposta: fica no log, e a pessoa pode
+pedir de novo (ver `docs/DECISIONS.md`).
 
 Erros:
 
@@ -184,11 +186,46 @@ Erros:
   usado ou de conta inativa, este com a mensagem
   `Link de redefinição inválido ou expirado. Solicite um novo.`
 
+### `POST /solicitacoes-acesso`
+
+Não exige autenticação. Encaminha à equipe o pedido de quem quer usar o Caixa Aberto com um grupo
+novo, já que não há cadastro público. O pedido vai por e-mail, pela API do Brevo, para o próprio
+`EMAIL_REMETENTE`, com responder-para apontando para quem pediu. Sem o Brevo configurado, o pedido
+é registrado no log do servidor.
+
+Corpo:
+
+```json
+{
+  "nome": "Joana Lima",
+  "email": "joana@exemplo.com",
+  "organizacao": "Centro Acadêmico de TSI",
+  "mensagem": "Queremos mostrar aos alunos como o dinheiro das festas é usado."
+}
+```
+
+`nome` e `organizacao` têm de 2 a 150 caracteres, e `mensagem` de 20 a 2000. O campo opcional
+`site` é uma armadilha para robôs: a tela o esconde, e um pedido com ele preenchido recebe a
+resposta de sucesso, mas é descartado.
+
+Sucesso `202`:
+
+```json
+{ "mensagem": "Pedido enviado. Vamos responder no e-mail que você informou." }
+```
+
+Erros:
+
+- `400`: campo ausente, curto, longo ou não reconhecido, com o motivo em `campos`;
+- `429`: mais de 20 pedidos na última hora, somando todos os visitantes;
+- `503`: o Brevo recusou ou não respondeu. Diferente da redefinição de senha, a falha aparece, para
+  a pessoa saber que o pedido não chegou.
+
 ## Usuários
 
 ### `GET /usuarios`
 
-Exige autenticação e papel `TESOUREIRO`.
+Exige autenticação. Qualquer membro com vínculo ativo consulta os colegas da própria organização.
 
 Sucesso `200`:
 
@@ -208,8 +245,9 @@ Sucesso `200`:
 
 Erros:
 
+- `400`: parâmetro de consulta não reconhecido ou `busca` longa demais;
 - `401`: autenticação ausente ou inválida;
-- `403`: papel sem permissão.
+- `403`: usuário sem vínculo ativo.
 
 Compatibilidade atual: responde em `GET /users` e devolve um array com propriedades em inglês.
 
@@ -220,7 +258,7 @@ devolvida. Outros parâmetros, ou `busca` com mais de 150 caracteres, respondem 
 
 ### `GET /usuarios/{id}`
 
-Exige autenticação e papel `TESOUREIRO`.
+Exige autenticação. Qualquer membro com vínculo ativo consulta.
 
 Sucesso `200` devolve o mesmo objeto de usuário da listagem.
 
@@ -228,8 +266,8 @@ Erros:
 
 - `400`: ID inválido;
 - `401`: autenticação ausente ou inválida;
-- `403`: papel sem permissão;
-- `404`: usuário inexistente.
+- `403`: usuário sem vínculo ativo;
+- `404`: usuário inexistente ou sem vínculo ativo com a organização do contexto.
 
 Compatibilidade atual: responde em `GET /users/:id` com propriedades em inglês.
 
@@ -289,6 +327,33 @@ Erros:
 - `404`: usuário inexistente.
 
 Compatibilidade atual: responde em `PUT /users/:id` com request e response em inglês.
+
+### `DELETE /usuarios/{id}`
+
+Exige autenticação e papel `TESOUREIRO`. Inativa a conta (exclusão lógica): a pessoa deixa de
+entrar no sistema, mas a conta, o vínculo e os lançamentos que ela registrou continuam. O vínculo
+segue ativo e o membro continua na listagem de membros, com `usuario.ativo` igual a `false`. Para
+tirar a pessoa da organização, o caminho é `DELETE /membros/{id}`.
+
+As mesmas restrições de `PUT /usuarios/{id}` valem aqui:
+
+- ninguém inativa a própria conta;
+- a conta de quem tem vínculo ativo em outra organização só é alterada pelo próprio usuário.
+
+Sucesso `200`:
+
+```json
+{ "id": "5", "active": false }
+```
+
+Erros:
+
+- `400`: ID inválido;
+- `401`: autenticação ausente ou inválida;
+- `403`: papel sem permissão, a própria conta, ou conta de quem participa de outra organização;
+- `404`: usuário inexistente, sem vínculo ativo com a organização do contexto, ou já inativo.
+
+Compatibilidade atual: responde em `DELETE /users/:id`, e a resposta usa `active`.
 
 ## Organizações do usuário autenticado
 
@@ -606,6 +671,43 @@ Erros:
 - `401`: autenticação ausente ou inválida;
 - `403`: usuário sem vínculo ativo.
 
+### `GET /lancamentos/export.csv`
+
+Exige autenticação. Qualquer membro com vínculo ativo exporta; a tela de Lançamentos oferece o
+botão só ao `TESOUREIRO`. Exporta os lançamentos da organização do contexto, sem paginação, na
+mesma ordem de `GET /lancamentos` (`data DESC`, `id DESC`).
+
+Queries: `dataInicio` e `dataFim` obrigatórias, e `tipo`, `categoriaId` e `usuarioId` opcionais,
+com o mesmo significado da listagem. `dataFim` não pode ser anterior a `dataInicio`. Paginação e
+outros parâmetros respondem `400`.
+
+Sucesso `200` com `Content-Type: text/csv; charset=utf-8` e
+`Content-Disposition: attachment; filename="lancamentos.csv"`:
+
+```text
+"id";"data";"descricao";"categoria_id";"categoria";"valor";"tipo";"status";"usuario_id";"possui_comprovante";"origem";"destinatario"
+"30";"2026-09-02";"Compra de material";"10";"Material";"50.00";"SAIDA";"ATIVO";"4";"nao";"";"Papelaria Central"
+```
+
+Formato do arquivo:
+
+- UTF-8 com BOM, para o Excel reconhecer a acentuação;
+- separador `;` e linhas terminadas em CRLF;
+- todos os campos entre aspas, com aspas internas duplicadas;
+- valor com ponto decimal e duas casas;
+- lançamentos estornados também saem, identificados pela coluna `status`;
+- `origem` e `destinatario` saem vazios quando o lançamento não os informa;
+- `descricao`, `categoria`, `origem` e `destinatario` que comecem com `=`, `+`, `-` ou `@` recebem um
+  `'` na frente, para a planilha não tratar o texto como fórmula.
+
+Um período sem lançamentos devolve só o cabeçalho.
+
+Erros:
+
+- `400`: período ausente, filtros ou período inválidos, ou parâmetro não reconhecido;
+- `401`: autenticação ausente ou inválida;
+- `403`: usuário sem vínculo ativo.
+
 ### `GET /lancamentos/{id}`
 
 Exige autenticação. Retorna os dados completos do lançamento, responsável, categoria e metadados
@@ -763,6 +865,75 @@ Erros:
 - `400`: parâmetro de consulta não reconhecido;
 - `401`: autenticação ausente ou inválida;
 - `403`: usuário sem vínculo ativo.
+
+### `POST /metas`
+
+Exige autenticação e papel `TESOUREIRO`. Cria a meta na organização do contexto.
+
+Request:
+
+```json
+{
+  "descricao": "Reforma da sede",
+  "valorAlvo": "20000.00",
+  "prazo": "2026-12-31"
+}
+```
+
+Validação: `descricao` de 1 a 255 caracteres, sem os espaços das pontas; `valorAlvo` string positiva
+com até duas casas decimais, menor que `10000000000`; `prazo` no formato `YYYY-MM-DD`, hoje ou
+depois. Os três campos são obrigatórios.
+
+Sucesso `201`:
+
+```json
+{
+  "id": "3",
+  "descricao": "Reforma da sede",
+  "valorAlvo": "20000.00",
+  "prazo": "2026-12-31"
+}
+```
+
+A resposta não traz o progresso. `valorArrecadado`, `percentual` e `situacao` vêm de `GET /metas`.
+
+Erros:
+
+- `400`: dados inválidos, com o motivo por campo em `campos`, ou propriedade não reconhecida;
+- `401`: autenticação ausente ou inválida;
+- `403`: papel sem permissão.
+
+### `PUT /metas/{id}`
+
+Exige autenticação e papel `TESOUREIRO`. Aceita os mesmos campos de `POST /metas`, todos opcionais,
+mas exige ao menos um. Só os campos enviados mudam, com a mesma validação do cadastro. Por isso o
+`prazo`, quando enviado, também precisa ser hoje ou depois. A tela de Metas manda só o que foi
+alterado, e assim uma meta com prazo encerrado ainda pode ter a descrição corrigida.
+
+Sucesso `200` devolve a meta no mesmo formato de `POST /metas`.
+
+Erros:
+
+- `400`: ID ou dados inválidos, corpo vazio, ou propriedade não reconhecida;
+- `401`: autenticação ausente ou inválida;
+- `403`: papel sem permissão;
+- `404`: meta inexistente ou de outra organização.
+
+### `DELETE /metas/{id}`
+
+Exige autenticação e papel `TESOUREIRO`. Exclui a meta da organização do contexto. A exclusão é
+física: a meta não tem lançamento ligado a ela, já que o progresso sai das entradas do período, então
+nada mais muda. A meta some de `GET /metas` e da página pública. O motivo está em
+[`DECISIONS.md`](DECISIONS.md), em 2026-11-30.
+
+Sucesso `204`, sem corpo.
+
+Erros:
+
+- `400`: ID inválido;
+- `401`: autenticação ausente ou inválida;
+- `403`: papel sem permissão;
+- `404`: meta inexistente ou de outra organização.
 
 ## Extrato e painéis
 
